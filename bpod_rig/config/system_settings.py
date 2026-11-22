@@ -7,9 +7,9 @@ from pydantic import UUID4, Field, PastDate
 
 from bpod_rig import log
 from bpod_rig.config.base import ModelWithMetadata, SettingsMetadata
-from bpod_rig.config.bpod_paths import BpodPaths_2
+from bpod_rig.config.bpod_paths import BpodPaths
 from bpod_rig.defaults import (
- SYSTEM_DIR,
+    SYSTEM_DIR,
 )
 
 logger = log.get_logger(__name__)
@@ -60,7 +60,7 @@ class SystemSettings(ModelWithMetadata):
     ]
 
     paths: Annotated[
-        BpodPaths_2,
+        BpodPaths,
         Field(
             title="System Paths Model",
             description="Model containing validated bpod system paths",
@@ -70,7 +70,7 @@ class SystemSettings(ModelWithMetadata):
     @classmethod
     def create(
         cls,
-        paths: BpodPaths_2,
+        paths: BpodPaths,
         *,
         current_version: str = "0.0.0",
         phone_home_opt_in: bool = False,
@@ -84,7 +84,7 @@ class SystemSettings(ModelWithMetadata):
 
         Parameters
         ----------
-        paths : BpodPaths_2
+        paths : BpodPaths
             System paths configuration
         current_version : str, optional
             Currently installed version (default: "0.0.0")
@@ -104,7 +104,7 @@ class SystemSettings(ModelWithMetadata):
 
         Examples
         --------
-        >>> bpod_paths = BpodPaths_2.create("/home/user/Bpod")
+        >>> bpod_paths = BpodPaths.create("/home/user/Bpod")
         >>> settings = SystemSettings.create(paths=bpod_paths, username="TestUser")
         >>> settings.metadata.username
         'TestUser'

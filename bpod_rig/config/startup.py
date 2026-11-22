@@ -9,8 +9,8 @@ from typing import Protocol
 from pydantic import ValidationError
 
 from bpod_rig.cli.prompts import prompt_for_path, yes_no_prompt
-from bpod_rig.config import system_settings, utils
-from bpod_rig.config.bpod_paths import BpodPaths_2
+from bpod_rig.config import system_settings
+from bpod_rig.config.bpod_paths import BpodPaths
 from bpod_rig.config.system_settings import SystemSettings
 from bpod_rig.defaults import (
     _BPOD_RIG_PYTHON,
@@ -188,7 +188,7 @@ def initialize_bpod_system(  # noqa: PLR0911
                 SYSTEM_CONFIG_FILE
             )
             system_paths = sys_settings.paths
-            assert isinstance(system_paths, BpodPaths_2)
+            assert isinstance(system_paths, BpodPaths)
             bpod_path = system_paths.base_dir
         except (ValidationError, ValueError, TypeError, OSError) as exc:
             # Uh oh, we cannot load the system settings
@@ -283,7 +283,7 @@ def _execute_shared_setup(
         )
 
     # Create the directory structure on disk
-    system_paths = BpodPaths_2.create(base_dir=chosen_path)
+    system_paths = BpodPaths.create(base_dir=chosen_path)
     bpod_path = system_paths.base_dir
     create_default_directories(bpod_path)
 
