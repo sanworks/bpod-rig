@@ -402,9 +402,11 @@ def check_supported_environment() -> bool:
     bool
         True if bpod-rig is running inside a virtual environment, False otherwise
     """
-
     if _SYSTEM_PYTHON == _BPOD_RIG_PYTHON:
-        logger.debug("bpod-rig interpreter: %s \n"
-                     "system interpreter: %s \n")
+        logger.debug(
+            "bpod-rig interpreter: %s \nsystem interpreter: %s \n",
+            _BPOD_RIG_PYTHON,
+            _SYSTEM_PYTHON,
+        )
         return False
     return True
