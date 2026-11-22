@@ -63,15 +63,6 @@ class BpodPaths_2(ModelWithMetadata):
         ),
     ]
 
-    bpods_dir: Annotated[
-        Path,
-        Field(
-            title="Bpod Config Directory",
-            description="Local directory where configuration files for unique Bpods"
-            " are stored.",
-        ),
-    ]
-
     calibration_dir: Annotated[
         Path,
         Field(
@@ -89,7 +80,6 @@ class BpodPaths_2(ModelWithMetadata):
         protocol_dir: Path | str | None = None,
         data_dir: Path | str | None = None,
         log_dir: Path | str | None = None,
-        bpods_dir: Path | str | None = None,
         calibration_dir: Path | str | None = None,
         username: str | None = None,
         metadata: "SettingsMetadata | None" = None,
@@ -110,8 +100,6 @@ class BpodPaths_2(ModelWithMetadata):
             Override for data directory (default: base_dir/Data)
         log_dir : Path | str | None, optional
             Override for log directory (default: base_dir/Logs
-        bpods_dir : Path | str | None, optional
-            Override for settings directory (default: base_dir/Settings)
         calibration_dir : Path | str | None, optional
             Override for calibration directory (default: base_dir/Calibration)
         username : str | None, optional
@@ -134,7 +122,6 @@ class BpodPaths_2(ModelWithMetadata):
         protocol_dir = Path(protocol_dir or base_dir / DEFAULT_PROTOCOL_DIR_NAME)
         data_dir = Path(data_dir or base_dir / DEFAULT_DATA_DIR_NAME)
         log_dir = Path(log_dir or base_dir / DEFAULT_LOG_DIR_NAME)
-        bpods_dir = Path(bpods_dir or base_dir / DEFAULT_BPODS_DIR_NAME)
         calibration_dir = Path(
             calibration_dir or base_dir / DEFAULT_CALIBRATION_DIR_NAME
         )
@@ -145,7 +132,6 @@ class BpodPaths_2(ModelWithMetadata):
             protocol_dir=protocol_dir,
             data_dir=data_dir,
             log_dir=log_dir,
-            bpods_dir=bpods_dir,
             calibration_dir=calibration_dir,
             metadata=metadata,
         )
