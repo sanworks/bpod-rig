@@ -34,7 +34,7 @@ Issues = "https://github.com/sanworks/bpod-rig/issues"
 Repository = "https://github.com/sanworks/bpod-rig.git"
 
 [tool.setuptools.packages]
-find = { where = [""], include = ["*", "examples", "tests"] }
+find = { where = [""], include = ["*", "examples", "tests"], exclude = ["scripts*", "docs*"] }
 # We want to include the examples folder in the wheel incase its needed
 # We need to explicitly include examples as it is a reserved name
 # We also include tests so users can verify installation on their systems
