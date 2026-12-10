@@ -1,5 +1,5 @@
-name: Test one branch against latest bpod-core
-# Reusable workflow, called once per branch by latest-bpod-core.yml.
+name: Test one branch against one bpod-core source
+# Reusable workflow, called once per (branch, bpod-core source) pair by latest-bpod-core.yml.
 on:
   workflow_call:
     inputs:
@@ -7,16 +7,20 @@ on:
         description: Branch to test
         required: true
         type: string
+      bpod_core_source:
+        description: "bpod-core to test against: 'release' (latest on PyPI, prereleases allowed) or 'develop' (develop branch on GitHub)"
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 env:
-  ISSUE_TITLE: Tests fail against latest bpod-core on ${{ inputs.ref }}
+  ISSUE_TITLE: Tests fail against bpod-core ${{ inputs.bpod_core_source }} on ${{ inputs.ref }}
 
 jobs:
   test-latest-bpod-core:
-    name: Tests on ${{ inputs.ref }}
+    name: Tests on ${{ inputs.ref }} with bpod-core ${{ inputs.bpod_core_source }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -37,8 +41,13 @@ jobs:
       - name: Install locked dependencies
         run: uv sync --locked --all-extras
 
-      - name: Upgrade bpod-core to latest
+      - name: Upgrade bpod-core to latest release
+        if: inputs.bpod_core_source == 'release'
         run: uv pip install --prerelease=allow --upgrade-package bpod-core bpod-core
+
+      - name: Install bpod-core from develop branch
+        if: inputs.bpod_core_source == 'develop'
+        run: uv pip install --reinstall-package bpod-core "bpod-core @ git+https://github.com/int-brain-lab/bpod-core@develop"
 
       - name: Show installed bpod-core version
         id: version
@@ -52,7 +61,7 @@ jobs:
             uv run --no-sync python -m pytest
 
   write-issue:
-    name: Open or close tracking issue for ${{ inputs.ref }}
+    name: Open or close tracking issue for ${{ inputs.ref }} / ${{ inputs.bpod_core_source }}
     runs-on: ubuntu-latest
     needs: test-latest-bpod-core
     if: always() && (needs.test-latest-bpod-core.result == 'success' || needs.test-latest-bpod-core.result == 'failure')
@@ -62,12 +71,14 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
       BPOD_CORE_VERSION: ${{ needs.test-latest-bpod-core.outputs.bpod_core }}
+      BPOD_CORE_SOURCE: ${{ inputs.bpod_core_source }}
+      REF: ${{ inputs.ref }}
     steps:
       - name: Open or update tracking issue on failure
         if: needs.test-latest-bpod-core.result == 'failure'
         run: |
             RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-            BODY="Tests against bpod-core \`${BPOD_CORE_VERSION:-unknown}\` failed: ${RUN_URL}"
+            BODY="Tests on \`${REF}\` against bpod-core ${BPOD_CORE_SOURCE} (\`${BPOD_CORE_VERSION:-unknown}\`) failed: ${RUN_URL}"
             EXISTING=$(gh issue list --state open --search "\"$ISSUE_TITLE\" in:title" \
               --json number,title --jq "[.[] | select(.title == env.ISSUE_TITLE)][0].number // empty")
             if [ -n "$EXISTING" ]; then
@@ -81,5 +92,5 @@ jobs:
         run: |
             for N in $(gh issue list --state open --search "\"$ISSUE_TITLE\" in:title" \
               --json number,title --jq '.[] | select(.title == env.ISSUE_TITLE) | .number'); do
-              gh issue close "$N" --comment "Tests pass again with bpod-core ${BPOD_CORE_VERSION}."
+              gh issue close "$N" --comment "Tests pass again with bpod-core ${BPOD_CORE_SOURCE} (${BPOD_CORE_VERSION})."
             done

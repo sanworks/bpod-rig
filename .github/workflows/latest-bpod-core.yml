@@ -1,4 +1,4 @@
-name: Test against latest bpod-core
+name: Test against bpod-core release and develop
 
 on:
   schedule:
@@ -8,14 +8,16 @@ on:
 
 jobs:
   latest-bpod-core:
-    name: ${{ matrix.ref }}
+    name: ${{ matrix.ref }} / bpod-core ${{ matrix.bpod_core_source }}
     strategy:
       fail-fast: false
       matrix:
         ref: [main, dev]
+        bpod_core_source: [release, develop]
     permissions:
       contents: read
       issues: write
     uses: ./.github/workflows/latest-bpod-core-run.yml
     with:
       ref: ${{ matrix.ref }}
+      bpod_core_source: ${{ matrix.bpod_core_source }}
