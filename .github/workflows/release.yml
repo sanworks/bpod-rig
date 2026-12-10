@@ -42,7 +42,7 @@ jobs:
   test:
     name: Run CI
     needs: check
-    uses: ./.github/workflows/pr-test.yml
+    uses: $/.github/workflows/pr-test.yml
     permissions:
       contents: read
 
