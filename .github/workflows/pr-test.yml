@@ -1,6 +1,7 @@
 name: Tests
 # Tests for Pull Requests that give results quickly.
 on:
+  workflow_call:
   pull_request:
     paths-ignore:
       - 'docs/**'
