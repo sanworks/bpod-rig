@@ -9,7 +9,7 @@ import socket
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, TypedDict
 
 from bpod_core.bpod import Bpod
 from pydantic import BaseModel, Field
@@ -118,6 +118,40 @@ class SessionConfig(BaseModel):
         str | None, Field(description="Serial number of the Bpod, if specified.")
     ] = None
 
+    @classmethod
+    def new(
+        cls,
+        protocol_path: Path,
+        subject: str,
+        *,
+        port: str | None = None,
+        serial_number: int | str | None = None,
+        now: datetime.datetime | None = None,
+    ) -> "SessionConfig":
+        """Build the configuration of a session that starts now.
+
+        Parameters
+        ----------
+        protocol_path
+            Path to the protocol file. The file's stem is used as the protocol name.
+        subject
+            Subject identifier.
+        port
+            Serial port of the Bpod.
+        serial_number
+            Serial number of the Bpod.
+        now
+            Session start time. Defaults to the current local time.
+        """
+        return cls(
+            protocol=protocol_path.stem,
+            protocol_path=protocol_path.absolute(),
+            subject=subject,
+            started=(now or datetime.datetime.now()).astimezone(),
+            port=port,
+            serial_number=None if serial_number is None else str(serial_number),
+        )
+
 
 class MachineInfo(BaseModel):
     """Information about the machine, software and Bpod that ran the session."""
@@ -153,53 +187,27 @@ class MachineInfo(BaseModel):
         )
 
 
-def create_session_folder(
-    data_dir: Path,
-    protocol_path: Path,
-    subject: str,
-    *,
-    port: str | None = None,
-    serial_number: int | str | None = None,
-    now: datetime.datetime | None = None,
-) -> Path:
-    """Create a timestamped session folder and write its configuration.
+def create_session_folder(session_dir: Path, config: SessionConfig) -> Path:
+    """Create a session folder and write its configuration.
+
+    The folder can be anywhere. See :func:`session_dir_for` for the standard location.
 
     Parameters
     ----------
-    data_dir
-        Directory holding all session data.
-    protocol_path
-        Path to the protocol file. The file's stem is used as the protocol name.
-    subject
-        Subject identifier. Must be usable as a folder name.
-    port
-        Serial port of the Bpod.
-    serial_number
-        Serial number of the Bpod.
-    now
-        Session start time. Defaults to the current local time.
+    session_dir
+        The session folder to create. Its parents are created as needed.
+    config
+        The session configuration, written to ``config/session.json``.
 
     Returns
     -------
-        The session folder.
+        The session folder, ``session_dir``.
 
     Raises
     ------
-    ValueError
-        If the subject is not a valid folder name (see :func:`validate_subject`).
     SessionError
         If the session folder already exists.
     """
-    started = (now or datetime.datetime.now()).astimezone()
-    config = SessionConfig(
-        protocol=protocol_path.stem,
-        protocol_path=protocol_path.absolute(),
-        subject=subject,
-        started=started,
-        port=port,
-        serial_number=None if serial_number is None else str(serial_number),
-    )
-    session_dir = session_dir_for(data_dir, config.protocol, config.subject, started)
     config_dir = session_dir / CONFIG_DIR_NAME
     try:
         config_dir.mkdir(parents=True, exist_ok=False)
@@ -229,22 +237,28 @@ class BpodSession:
         raise NotImplementedError("Saving of trial data not yet implemented.")
 
 
-def start_bpod_session(bpod: Bpod, session_dir: Path | None = None) -> BpodSession:
-    """Start this protocol's session: load its configuration and record the machine.
+class SessionOverrides(TypedDict, total=False):
+    """Internals of a session that ``bpod run`` fills in and tests may replace.
 
-    Writes ``config/machine.json`` with the machine, software versions and the port and
-    serial number of ``bpod``. These are only known once the Bpod is connected, which
-    is why this runs inside the protocol rather than when the session folder is
-    created. A session that is started again has its ``machine.json`` overwritten.
+    Protocols should not need these; build the dict yourself only if you are
+    deliberately overriding something.
+    """
+
+    session_dir: Path
+    """The session folder, instead of the one named by ``BPOD_RIG_SESSION_DIR``."""
+
+
+def start_bpod_session(
+    bpod: Bpod, *, _overrides: SessionOverrides | None = None
+) -> BpodSession:
+    """Start this protocol's session.
 
     Parameters
     ----------
     bpod
         The connected Bpod the protocol is running on.
-    session_dir
-        The session folder. Defaults to the one named by the
-        ``BPOD_RIG_SESSION_DIR`` environment variable, which should automatically be
-        set.
+    _overrides
+        Overrides that protocol authors should not need to touch.
 
     Returns
     -------
@@ -253,16 +267,18 @@ def start_bpod_session(bpod: Bpod, session_dir: Path | None = None) -> BpodSessi
     Raises
     ------
     SessionError
-        If no session folder is given and the environment variable is not set.
+        If no session folder is overridden and the environment variable is not set.
     FileNotFoundError
         If the session folder has no configuration.
     """
+    overrides = _overrides or {}
+    session_dir = overrides.get("session_dir")
     if session_dir is None:
         env_value = os.environ.get(ENV_SESSION_DIR)
         if not env_value:
             raise SessionError(
-                f"No session folder: {ENV_SESSION_DIR} is not set. Start the protocol "
-                "with `bpod run`, or pass the session folder explicitly."
+                f"No session folder: {ENV_SESSION_DIR} is not set. "
+                "Start the protocol with `bpod run`."
             )
         session_dir = Path(env_value)
     config_dir = session_dir / CONFIG_DIR_NAME
