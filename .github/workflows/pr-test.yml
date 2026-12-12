@@ -46,19 +46,38 @@ jobs:
       # actions/setup-python@v6.2.0
         uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
         with:
-          python-version: "3.10"
+            python-version: "3.10"
 
-      - name: Run checks and tests with coverage
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install Dependencies
+        id: sync
         run: |
             uv sync --locked --all-extras
+
+      - name: Check Linting
+        run: |
             uv run ruff check .
+
+      # To make sure no previous steps, except setup and sync, stop execution, explicitly check the job has not been
+      # canceled and sync succeeded
+      - name: Check Formatting
+        if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
+        run: |
+            uv run ruff format --check .
+
+      - name: Check Typing
+        if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
+        run: |
             uv run pyright .
+
+      - name: Run unit tests with coverage
+        id: pytest
+        if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
+        run: |
             uv run python -m pytest --cov --cov-report=xml
 
+      # Only upload to Coveralls if pytest successfully runs
       - name: Upload coverage to Coveralls
-        if: matrix.os == 'ubuntu-latest'
+        if: ${{ !cancelled() && steps.pytest.outcome == 'success' && matrix.os == 'ubuntu-latest'}}
       # coverallsapp/github-action@v2.3.6
         uses: coverallsapp/github-action@648a8eb78e6d50909eff900e4ec85cab4524a45b
         with:
