@@ -5,6 +5,7 @@ from logging.config import dictConfig
 
 import typer
 
+from bpod_rig.cli.control import app as session_app
 from bpod_rig.cli.init import init
 from bpod_rig.cli.protocols import app as protocols_app
 from bpod_rig.cli.run import run
@@ -20,6 +21,7 @@ logging.setLoggerClass(BpodLogger)
 
 app = typer.Typer(no_args_is_help=True)
 app.add_typer(protocols_app, name="protocols")
+app.add_typer(session_app, name="session")
 app.add_typer(test_app, name="test")
 app.command()(init)
 app.command()(run)

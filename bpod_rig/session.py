@@ -6,6 +6,7 @@ import os
 import platform
 import socket
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Annotated, Final
 
@@ -15,6 +16,8 @@ from pydantic import BaseModel, Field
 from bpod_rig import __version__, defaults
 from bpod_rig.IO import json_handler
 from bpod_rig.log import get_logger
+from bpod_rig.plugins import Control, Plugin
+from bpod_rig.service import SessionService
 from bpod_rig.subjects import subject_dir
 
 logger = get_logger(__name__)
@@ -259,6 +262,8 @@ class BpodSession:
         The Bpod the protocol runs on. If omitted, ``Bpod()`` is called with its
         default arguments. Either way, the port and serial number given to
         ``bpod run`` take priority over those the protocol passes to ``Bpod()``.
+    plugins
+        Extra plugins to enable for this session, such as ``Parameters``.
 
     Raises
     ------
@@ -292,7 +297,18 @@ class BpodSession:
     bpod: Final[Bpod]
     """The connected Bpod the protocol is running on."""
 
-    def __init__(self, bpod: Bpod | None = None) -> None:
+    control: Final[Control]
+    """Lets other processes pause and stop the protocol.
+
+    Call ``control.checkpoint()`` at the start of each trial.
+    """
+
+    service: Final[SessionService]
+    """Lets other processes reach the session's plugins."""
+
+    def __init__(
+        self, bpod: Bpod | None = None, *, plugins: Sequence[Plugin] = ()
+    ) -> None:
         # set prior to protocol launch
         env_value = os.environ.get(defaults.ENV_SESSION_DIR)
         if not env_value:
@@ -314,9 +330,25 @@ class BpodSession:
             logger.debug("No Bpod given: connecting to Bpod() with default arguments.")
             bpod = Bpod()
         MachineInfo.collect(bpod).save(session_dir)
+        control = Control()
+        all_plugins = [control, *plugins]
+        for plugin in all_plugins:
+            plugin.attach(bpod)
+        service = SessionService(
+            session_dir,
+            name=session_dir.name,
+            properties={
+                "serial_number": str(bpod.serial_number),
+                "subject": config.subject,
+                "protocol": config.protocol,
+            },
+            plugins=all_plugins,
+        )
         self.session_dir = session_dir
         self.config = config
         self.bpod = bpod
+        self.control = control
+        self.service = service
 
     @property
     def config_dir(self) -> Path:
