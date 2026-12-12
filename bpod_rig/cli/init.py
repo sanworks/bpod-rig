@@ -1,5 +1,3 @@
-"""The ``bpod init`` command."""
-
 import typer
 from rich import print  # noqa: A004
 
@@ -12,7 +10,7 @@ logger: BpodLogger = get_logger(__name__)
 
 
 def init() -> None:
-
+    """Initialize the Bpod system."""
     result = initialize_bpod_system(
         choices=CLIStartupChoiceAdapter(),
         default_bpod_path=DEFAULT_BPOD_PATH,
