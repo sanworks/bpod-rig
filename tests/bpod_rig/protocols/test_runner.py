@@ -9,6 +9,7 @@ from bpod_core.bpod import Bpod
 from typer.testing import CliRunner
 
 import bpod_rig.__main__ as cli
+import bpod_rig.cli.run as run_cli
 from bpod_rig.protocols.runner import (
     ENV_PORT,
     ENV_SERIAL_NUMBER,
@@ -142,7 +143,7 @@ class TestRunCommand:
         monkeypatch: pytest.MonkeyPatch, protocol_dir: Path, data_dir: Path
     ) -> None:
         paths = Mock(protocol_dir=protocol_dir, data_dir=data_dir)
-        monkeypatch.setattr(cli, "get_settings", lambda: Mock(paths=paths))
+        monkeypatch.setattr(run_cli, "get_settings", lambda: Mock(paths=paths))
 
     def test_run_by_name(
         self, monkeypatch: pytest.MonkeyPatch, protocol_dir: Path, tmp_path: Path
@@ -154,7 +155,7 @@ class TestRunCommand:
             seen.update(path=path, **kwargs)
             return 5
 
-        monkeypatch.setattr(cli, "run_protocol", fake_run_protocol)
+        monkeypatch.setattr(run_cli, "run_protocol", fake_run_protocol)
         result = CliRunner().invoke(
             cli.app,
             ["run", "myprotocol", "subj", "--port", "COM3", "--serial-number", "12"],
@@ -180,7 +181,7 @@ class TestRunCommand:
     ) -> None:
         self._patch_settings(monkeypatch, protocol_dir, tmp_path / "data")
         run = Mock()
-        monkeypatch.setattr(cli, "run_protocol", run)
+        monkeypatch.setattr(run_cli, "run_protocol", run)
         result = CliRunner().invoke(cli.app, ["run", "myprotocol", "../evil"])
         assert result.exit_code == 1
         run.assert_not_called()
