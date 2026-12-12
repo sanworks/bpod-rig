@@ -51,10 +51,10 @@ wheels = [
 [[package]]
 name = "bpod-core"
 version = "0.1.0a16"
-source = { registry = "https://pypi.org/simple" }
+source = { editable = "../bpod-core" }
 dependencies = [
-    { name = "cachetools", version = "7.3.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
-    { name = "cachetools", version = "8.0.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
+    { name = "cachetools", version = "7.3.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "cachetools", version = "8.0.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "filelock", version = "4.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "filelock", version = "4.3.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "graphviz" },
@@ -79,9 +79,126 @@ dependencies = [
     { name = "zeroconf", version = "0.152.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "zeroconf", version = "0.154.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/14/88/73d109e015ac7b8ec4294d82f782b4b7221416be642f489c4d36fd1a17cc/bpod_core-0.1.0a16.tar.gz", hash = "sha256:869ab54fec1a9f03d325e459799e91f21585922d5409dfad26be721122ad41ac", size = 329923, upload-time = "2026-11-01T18:28:29.761Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/ab/9e/7a96a377668072979320f9399e4f0471cf66a53d5d24484cf7b5e7880c66/bpod_core-0.1.0a16-py3-none-any.whl", hash = "sha256:70f7c97234181355642d4513b14741d7b608a9958537e754c2ee0f964bed86dd", size = 121289, upload-time = "2026-11-01T18:28:28.079Z" },
+
+[package.metadata]
+requires-dist = [
+    { name = "cachetools", specifier = ">=4.2" },
+    { name = "filelock", marker = "python_full_version < '3.11'", specifier = ">=3.0.6" },
+    { name = "filelock", marker = "python_full_version >= '3.11'", specifier = ">=4.2.1" },
+    { name = "graphviz", specifier = ">=0.19" },
+    { name = "msgspec", specifier = ">=0.18.6" },
+    { name = "numpy", specifier = ">=1.21.2,<3" },
+    { name = "packaging", specifier = ">=14" },
+    { name = "platformdirs", specifier = ">=2.3,<5" },
+    { name = "polars", specifier = ">=1.32.3,<3" },
+    { name = "psutil", specifier = ">=5.9" },
+    { name = "pydantic", specifier = ">=2.8,<3" },
+    { name = "pydantic-extra-types", specifier = ">=2.2,<3" },
+    { name = "pyserial", specifier = "~=3.5" },
+    { name = "pyyaml", specifier = ">=6" },
+    { name = "pyzmq", specifier = ">=23" },
+    { name = "typing-extensions", specifier = ">=4.13" },
+    { name = "tzdata", marker = "sys_platform == 'win32'" },
+    { name = "xxhash", specifier = ">=3" },
+    { name = "zeroconf", specifier = ">=0.129" },
+]
+
+[package.metadata.requires-dev]
+ci = [
+    { name = "coveralls", specifier = ">=4.0.1" },
+    { name = "pytest-github-actions-annotate-failures", specifier = ">=0.3.0" },
+]
+dev = [
+    { name = "appdirs-stubs", specifier = ">=0.1" },
+    { name = "docutils-stubs", specifier = ">=0.0.22" },
+    { name = "matplotlib", marker = "python_full_version >= '3.14'", specifier = ">=3.10" },
+    { name = "mypy", specifier = ">=2.3" },
+    { name = "myst-parser", marker = "python_full_version >= '3.14'", specifier = ">=5.1" },
+    { name = "packaging", specifier = ">=25.0" },
+    { name = "pandas", marker = "python_full_version >= '3.14'", specifier = ">=2.3" },
+    { name = "pyarrow", marker = "python_full_version >= '3.14'", specifier = ">=23.0" },
+    { name = "pyside6-essentials", specifier = ">=6.11" },
+    { name = "pytest", specifier = ">=8.3" },
+    { name = "pytest-benchmark", specifier = ">=5.1" },
+    { name = "pytest-cov", specifier = ">=6.1" },
+    { name = "pytest-mock", specifier = ">=3.14" },
+    { name = "pytest-qt", specifier = ">=4.5" },
+    { name = "pytest-xvfb", specifier = ">=3.1" },
+    { name = "ruff", specifier = ">=0.9" },
+    { name = "ruff", specifier = ">=0.11" },
+    { name = "shibuya", marker = "python_full_version >= '3.14'", specifier = ">=2026.7.12" },
+    { name = "sphinx", marker = "python_full_version >= '3.14'", specifier = "~=9.1" },
+    { name = "sphinx-autobuild", marker = "python_full_version >= '3.14'", specifier = ">=2024.10.3" },
+    { name = "sphinx-autodoc-typehints", marker = "python_full_version >= '3.14'", specifier = ">=3.10" },
+    { name = "sphinx-copybutton", marker = "python_full_version >= '3.14'", specifier = ">=0.5" },
+    { name = "sphinx-design", marker = "python_full_version >= '3.14'", specifier = ">=0.6" },
+    { name = "sphinx-github-style", marker = "python_full_version >= '3.14'", specifier = ">=1.2" },
+    { name = "sphinx-jsonschema", marker = "python_full_version >= '3.14'", specifier = ">=1.19" },
+    { name = "sphinx-llm", marker = "python_full_version >= '3.14'", specifier = ">=1.1.0" },
+    { name = "sphinx-notfound-page", marker = "python_full_version >= '3.14'", specifier = ">=1.1.0" },
+    { name = "sphinx-sitemap", marker = "python_full_version >= '3.14'", specifier = ">=2.9.0" },
+    { name = "sphinxext-opengraph", marker = "python_full_version >= '3.14'", specifier = ">=0.13" },
+    { name = "tox", marker = "python_full_version >= '3.14'", specifier = ">=4.67.4" },
+    { name = "tox-uv", marker = "python_full_version >= '3.14'", specifier = ">=1.37.2" },
+    { name = "types-cachetools", specifier = ">=7" },
+    { name = "types-docutils", specifier = ">=0.22" },
+    { name = "types-psutil", specifier = ">=7" },
+    { name = "types-pyserial", specifier = "~=3.5" },
+    { name = "types-pyyaml", specifier = ">=6" },
+]
+doc = [
+    { name = "matplotlib", marker = "python_full_version >= '3.14'", specifier = ">=3.10" },
+    { name = "myst-parser", marker = "python_full_version >= '3.14'", specifier = ">=5.1" },
+    { name = "pandas", marker = "python_full_version >= '3.14'", specifier = ">=2.3" },
+    { name = "pyarrow", marker = "python_full_version >= '3.14'", specifier = ">=23.0" },
+    { name = "shibuya", marker = "python_full_version >= '3.14'", specifier = ">=2026.7.12" },
+    { name = "sphinx", marker = "python_full_version >= '3.14'", specifier = "~=9.1" },
+    { name = "sphinx-autobuild", marker = "python_full_version >= '3.14'", specifier = ">=2024.10.3" },
+    { name = "sphinx-autodoc-typehints", marker = "python_full_version >= '3.14'", specifier = ">=3.10" },
+    { name = "sphinx-copybutton", marker = "python_full_version >= '3.14'", specifier = ">=0.5" },
+    { name = "sphinx-design", marker = "python_full_version >= '3.14'", specifier = ">=0.6" },
+    { name = "sphinx-github-style", marker = "python_full_version >= '3.14'", specifier = ">=1.2" },
+    { name = "sphinx-jsonschema", marker = "python_full_version >= '3.14'", specifier = ">=1.19" },
+    { name = "sphinx-llm", marker = "python_full_version >= '3.14'", specifier = ">=1.1.0" },
+    { name = "sphinx-notfound-page", marker = "python_full_version >= '3.14'", specifier = ">=1.1.0" },
+    { name = "sphinx-sitemap", marker = "python_full_version >= '3.14'", specifier = ">=2.9.0" },
+    { name = "sphinxext-opengraph", marker = "python_full_version >= '3.14'", specifier = ">=0.13" },
+]
+lint = [{ name = "ruff", specifier = ">=0.9" }]
+publish = [{ name = "pypi-attestations", marker = "python_full_version >= '3.14'", specifier = ">=0.0.30" }]
+test = [
+    { name = "appdirs-stubs", specifier = ">=0.1" },
+    { name = "docutils-stubs", specifier = ">=0.0.22" },
+    { name = "mypy", specifier = ">=2.3" },
+    { name = "packaging", specifier = ">=25.0" },
+    { name = "pyside6-essentials", specifier = ">=6.11" },
+    { name = "pytest", specifier = ">=8.3" },
+    { name = "pytest-benchmark", specifier = ">=5.1" },
+    { name = "pytest-cov", specifier = ">=6.1" },
+    { name = "pytest-mock", specifier = ">=3.14" },
+    { name = "pytest-qt", specifier = ">=4.5" },
+    { name = "pytest-xvfb", specifier = ">=3.1" },
+    { name = "ruff", specifier = ">=0.9" },
+    { name = "ruff", specifier = ">=0.11" },
+    { name = "types-cachetools", specifier = ">=7" },
+    { name = "types-docutils", specifier = ">=0.22" },
+    { name = "types-psutil", specifier = ">=7" },
+    { name = "types-pyserial", specifier = "~=3.5" },
+    { name = "types-pyyaml", specifier = ">=6" },
+]
+tox = [
+    { name = "tox", marker = "python_full_version >= '3.14'", specifier = ">=4.67.4" },
+    { name = "tox-uv", marker = "python_full_version >= '3.14'", specifier = ">=1.37.2" },
+]
+typing = [
+    { name = "appdirs-stubs", specifier = ">=0.1" },
+    { name = "docutils-stubs", specifier = ">=0.0.22" },
+    { name = "mypy", specifier = ">=2.3" },
+    { name = "types-cachetools", specifier = ">=7" },
+    { name = "types-docutils", specifier = ">=0.22" },
+    { name = "types-psutil", specifier = ">=7" },
+    { name = "types-pyserial", specifier = "~=3.5" },
+    { name = "types-pyyaml", specifier = ">=6" },
 ]
 
 [[package]]
@@ -118,7 +235,7 @@ test = [
 
 [package.metadata]
 requires-dist = [
-    { name = "bpod-core", specifier = "==0.1.0a16" },
+    { name = "bpod-core", editable = "../bpod-core" },
     { name = "platformdirs", specifier = ">=4.5.1" },
     { name = "pydantic", specifier = ">=2.12.0" },
     { name = "pytest", marker = "extra == 'test'", specifier = ">=9.0.3" },
@@ -142,27 +259,27 @@ test = [
 
 [[package]]
 name = "cachetools"
-version = "7.3.5"
+version = "7.3.6"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version < '3.11'",
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/75/54/cb16a0e0818c1de51cd52ebc496310028ffd857fdc9140687f8045c2b660/cachetools-7.3.5.tar.gz", hash = "sha256:9007c4cc5355af447bf43df8154c1ab4ba411db5372711c9294825fc8ddfa35a", size = 53456, upload-time = "2026-11-29T20:04:34.194Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/de/12/a6bf1b67246d4f4b6350a357be9516b48edbd6d566387b1ae86f0a563a20/cachetools-7.3.6.tar.gz", hash = "sha256:19ffdb620f3bca019c2d504537644053200307889a2da225ce7bc1ab769ab309", size = 54163, upload-time = "2026-12-01T12:37:02.951Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/45/76/55adde99b844aca8c738d9b92a912cf4f12f82ca7bc98a471a6905108801/cachetools-7.3.5-py3-none-any.whl", hash = "sha256:a004ca6b06dd5580c14e5654bf62cf9ccd150d331d7e9fc049d4f2e5ed4ed1bf", size = 20546, upload-time = "2026-11-29T20:04:32.799Z" },
+    { url = "https://files.pythonhosted.org/packages/36/4b/7d68cdacd9a19501d2adf5d3a1f67e8cc841b807492a85dc56fd3a75d104/cachetools-7.3.6-py3-none-any.whl", hash = "sha256:93d62f8014df81de88139ebf3dff42534e0d448f69369d1817d9f4eca11f0162", size = 20718, upload-time = "2026-12-01T12:37:01.367Z" },
 ]
 
 [[package]]
 name = "cachetools"
-version = "8.0.4"
+version = "8.0.5"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.12'",
     "python_full_version == '3.11.*'",
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/23/c0/8b8604ddbcc52916e4ee0753b921376d8f56eb7788ed08c0e204a1beda1a/cachetools-8.0.4.tar.gz", hash = "sha256:ce520d6f857f34d792847328f1a55f567650c34f86be6a99ba720330f14b9abd", size = 54309, upload-time = "2026-11-29T21:22:47.518Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/70/8f/a366660659cbbb76e9667021694495a74d4078074320cd6d757aeaa79fa2/cachetools-8.0.5.tar.gz", hash = "sha256:cc2dbc2ee6c37e275b479eb2d3600582ac084a2018c19d2365be32f039264300", size = 55050, upload-time = "2026-12-01T22:56:24.833Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d8/ba/8185433edc823452ffd60e89ebdcb74c7b9279a7c897e4efff5f60dbc7cd/cachetools-8.0.4-py3-none-any.whl", hash = "sha256:848260eb4bd6dd7da26989f087080d8f08a745b1d3a6e1a27f64f0efe11a9a26", size = 19664, upload-time = "2026-11-29T21:22:46.083Z" },
+    { url = "https://files.pythonhosted.org/packages/57/5b/ccd719f903d8b6afef153162b51d90fb39fd3fa839203f717b61b6bf1594/cachetools-8.0.5-py3-none-any.whl", hash = "sha256:bfde872a3964b249d4d8ff61a426010e44b2fa95c1984685831f84ceb678dca6", size = 19843, upload-time = "2026-12-01T22:56:23.294Z" },
 ]
 
 [[package]]
