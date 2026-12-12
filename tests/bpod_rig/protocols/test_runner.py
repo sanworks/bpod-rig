@@ -17,7 +17,11 @@ from bpod_rig.protocols.runner import (
     resolve_protocol,
     run_protocol,
 )
-from bpod_rig.session import ENV_SESSION_DIR, start_bpod_session
+from bpod_rig.session import (
+    ENV_SESSION_DIR,
+    SessionOverrides,
+    start_bpod_session,
+)
 
 
 @pytest.fixture
@@ -162,7 +166,8 @@ class TestRunCommand:
 
         # the protocol is handed a session folder holding its config
         session = start_bpod_session(
-            Mock(spec=Bpod, port="COM3", serial_number="12"), seen["session_dir"]
+            Mock(spec=Bpod, port="COM3", serial_number="12"),
+            _overrides=SessionOverrides(session_dir=seen["session_dir"]),
         )
         assert session.config.protocol == "myprotocol"
         assert session.config.subject == "subj"
@@ -194,7 +199,10 @@ class TestSessionHandoff:
         self, protocol_dir: Path, tmp_path: Path
     ) -> None:
         """A real subprocess finds its config through BPOD_RIG_SESSION_DIR."""
-        from bpod_rig.session import create_session_folder  # noqa: PLC0415
+        from bpod_rig.session import (  # noqa: PLC0415
+            SessionConfig,
+            create_session_folder,
+        )
 
         protocol = protocol_dir / "myprotocol" / "myprotocol.py"
         out = tmp_path / "out.txt"
@@ -205,6 +213,8 @@ class TestSessionHandoff:
             "c = start_bpod_session(bpod).config\n"
             f"open({str(out)!r}, 'w').write(c.subject + '|' + c.protocol)\n"
         )
-        session_dir = create_session_folder(tmp_path / "data", protocol, "subj1")
+        session_dir = create_session_folder(
+            tmp_path / "session", SessionConfig.new(protocol, "subj1")
+        )
         assert run_protocol(protocol, session_dir=session_dir) == 0
         assert out.read_text() == "subj1|myprotocol"
