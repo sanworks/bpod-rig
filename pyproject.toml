@@ -23,6 +23,9 @@ dependencies = [
     "typer>=0.25.1",
 ]
 
+[tool.uv.sources]
+bpod-core = { path = "../bpod-core", editable = true }
+
 [project.optional-dependencies]
 test = ["pytest>=9.0.3"]
 
