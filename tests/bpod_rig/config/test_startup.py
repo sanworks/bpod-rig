@@ -36,6 +36,7 @@ def temp_setup(monkeypatch: pytest.MonkeyPatch) -> Generator[TempSetup, None, No
     temp_path = Path(temp_dir.name)
     bpod_path = temp_path / "Bpod"
     system_path = temp_path / "sanworks"
+    monkeypatch.setattr(startup, "DEFAULT_BPOD_PATH", bpod_path)
     monkeypatch.setattr(startup, "SYSTEM_CONFIG_DIR", system_path)
     monkeypatch.setattr(
         startup, "SYSTEM_CONFIG_FILE", system_path.joinpath("config.json")
@@ -104,7 +105,6 @@ class TestInitializeBpodSystem:
     def test_happy_path(self, temp_setup: TempSetup):
         result = startup.initialize_bpod_system(
             choices=ConfigurableChoiceAdapter(),
-            default_bpod_path=temp_setup.bpod_path,
             logger=get_logger(),
         )
 
@@ -128,7 +128,6 @@ class TestInitializeBpodSystem:
         malformed_config_path.write_text("{ malformed json }")
         result = startup.initialize_bpod_system(
             choices=ConfigurableChoiceAdapter(),
-            default_bpod_path=temp_setup.bpod_path,
             logger=get_logger(),
         )
 
@@ -141,7 +140,6 @@ class TestInitializeBpodSystem:
         malformed_config_path.write_text("{ malformed json }")
         result = startup.initialize_bpod_system(
             choices=ConfigurableChoiceAdapter(reinitialize_system_config=False),
-            default_bpod_path=temp_setup.bpod_path,
             logger=get_logger(),
         )
 
@@ -152,7 +150,6 @@ class TestInitializeBpodSystem:
         custom_path = temp_setup.temp_path / "CustomBpod"
         result = startup.initialize_bpod_system(
             choices=ConfigurableChoiceAdapter(override_path=custom_path),
-            default_bpod_path=temp_setup.bpod_path,
             logger=get_logger(),
         )
 
@@ -182,7 +179,6 @@ class TestInitializeBpodSystem:
         # The actual test
         result = startup.initialize_bpod_system(
             choices=ConfigurableChoiceAdapter(reinitialize=False),
-            default_bpod_path=invalid_bpod_path,
             logger=get_logger(),
         )
 
@@ -190,7 +186,6 @@ class TestInitializeBpodSystem:
 
         result = startup.initialize_bpod_system(
             choices=ConfigurableChoiceAdapter(reinitialize=True),
-            default_bpod_path=invalid_bpod_path,
             logger=get_logger(),
         )
 
@@ -214,7 +209,6 @@ class TestInitializeBpodSystem:
 
         result = startup.initialize_bpod_system(
             choices=ConfigurableChoiceAdapter(),
-            default_bpod_path=temp_setup.bpod_path,
             logger=logger,
         )
 
@@ -225,7 +219,6 @@ class TestInitializeBpodSystem:
         # Create a valid system config file
         result = startup.initialize_bpod_system(
             choices=ConfigurableChoiceAdapter(),
-            default_bpod_path=temp_setup.bpod_path,
             logger=get_logger(),
         )
         assert result.state == startup.InitState.COMPLETED
@@ -233,7 +226,6 @@ class TestInitializeBpodSystem:
         # Test skip result
         result = startup.initialize_bpod_system(
             choices=ConfigurableChoiceAdapter(),
-            default_bpod_path=temp_setup.bpod_path,
             logger=get_logger(),
         )
         assert result.state == startup.InitState.SKIPPED

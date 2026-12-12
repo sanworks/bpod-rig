@@ -10,7 +10,6 @@ from bpod_rig.cli.protocols import app as protocols_app
 from bpod_rig.cli.test import app as test_app
 from bpod_rig.config import startup
 from bpod_rig.config.startup import CLIStartupChoiceAdapter, initialize_bpod_system
-from bpod_rig.defaults import DEFAULT_BPOD_PATH
 from bpod_rig.log import BpodLogger, get_log_config, get_logger
 from config import system_settings, SystemSettings
 
@@ -33,7 +32,6 @@ def init() -> None:
 
     result = initialize_bpod_system(
         choices=CLIStartupChoiceAdapter(),
-        default_bpod_path=DEFAULT_BPOD_PATH,
         logger=logger,
     )
     if result.state not in (startup.InitState.COMPLETED, startup.InitState.SKIPPED):

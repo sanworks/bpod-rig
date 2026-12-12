@@ -15,6 +15,7 @@ from bpod_rig.config.system_settings import SystemSettings
 from bpod_rig.defaults import (
     _BPOD_RIG_PYTHON,
     _SYSTEM_PYTHON,
+    DEFAULT_BPOD_PATH,
     SYSTEM_CONFIG_FILE,
 )
 from bpod_rig.examples.copy import copy_examples
@@ -126,7 +127,7 @@ class CLIStartupChoiceAdapter(StartupChoiceProtocol):
 
 
 def initialize_bpod_system(  # noqa: PLR0911
-    choices: StartupChoiceProtocol, default_bpod_path: Path, logger: BpodLogger
+    choices: StartupChoiceProtocol, logger: BpodLogger
 ) -> InitResult:
     """Initialize the Bpod system on this machine.
 
@@ -135,8 +136,6 @@ def initialize_bpod_system(  # noqa: PLR0911
     choices : StartupChoiceProtocol
         An object that implements the StartupChoiceProtocol to handle
         user choices during initialization.
-    default_bpod_path : pathlib.Path
-        The default path to the Bpod directory to suggest during initialization.
     logger : BpodLogger
         A logger instance to use for logging during initialization.
 
@@ -175,7 +174,6 @@ def initialize_bpod_system(  # noqa: PLR0911
             # pseudocode: if external_bpod_dir_path -> create system_paths
             return _execute_shared_setup(
                 choices=choices,
-                default_bpod_path=default_bpod_path,
                 logger=logger,
             )
 
@@ -214,7 +212,6 @@ def initialize_bpod_system(  # noqa: PLR0911
             )
             return _execute_shared_setup(
                 choices=choices,
-                default_bpod_path=default_bpod_path,
                 logger=logger,
             )
 
@@ -239,7 +236,6 @@ def initialize_bpod_system(  # noqa: PLR0911
             logger.info("Reinitializing Bpod directory after failed verification.")
             return _execute_shared_setup(
                 choices=choices,
-                default_bpod_path=default_bpod_path,
                 logger=logger,
             )
 
@@ -262,12 +258,11 @@ def initialize_bpod_system(  # noqa: PLR0911
 
 def _execute_shared_setup(
     choices: StartupChoiceProtocol,
-    default_bpod_path: Path,
     logger: BpodLogger,
 ) -> InitResult:
     """Execute the shared setup sequence for fresh installation or reinitialization."""
     # Does the user want to override the paths?
-    chosen_path = choices.choose_override_path(default_bpod_path)
+    chosen_path = choices.choose_override_path(DEFAULT_BPOD_PATH)
     if chosen_path is None:
         return InitResult(
             state=InitState.ABORTED,
