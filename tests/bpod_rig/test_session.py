@@ -45,14 +45,16 @@ def test_env_var_name() -> None:
 class TestSessionPaths:
     def test_session_name_format(self) -> None:
         # Gen2's name, but keeping the 'T' of datestr(now, 30)
-        assert session_name("rat7", "stage1", NOW) == "rat7_stage1_20261212T145734"
+        assert session_name("mouse7", "stage1", NOW) == "mouse7_stage1_20261212T145734"
 
     def test_subject_dir(self, tmp_path: Path) -> None:
-        assert subject_dir(tmp_path, "stage1", "rat7") == tmp_path / "stage1" / "rat7"
+        assert (
+            subject_dir(tmp_path, "stage1", "mouse7") == tmp_path / "stage1" / "mouse7"
+        )
 
     def test_session_dir_for(self, tmp_path: Path) -> None:
-        assert session_dir_for(tmp_path, "stage1", "rat7", NOW) == (
-            tmp_path / "stage1" / "rat7" / "rat7_stage1_20261212T145734"
+        assert session_dir_for(tmp_path, "stage1", "mouse7", NOW) == (
+            tmp_path / "stage1" / "mouse7" / "mouse7_stage1_20261212T145734"
         )
 
     @pytest.mark.parametrize("subject", ["..", "a/b", "../x", ""])
@@ -63,7 +65,7 @@ class TestSessionPaths:
             subject_dir(tmp_path, "stage1", subject)
 
     def test_validate_subject_returns_value(self) -> None:
-        assert validate_subject("rat_7") == "rat_7"
+        assert validate_subject("mouse_7") == "mouse_7"
 
 
 class TestCreateSession:
@@ -114,7 +116,7 @@ class TestCreateSession:
             create_session_folder(data, protocol_file, subject)
         assert not data.exists()
 
-    @pytest.mark.parametrize("subject", ["M001", "subject-123", "rat_7", "s1.2"])
+    @pytest.mark.parametrize("subject", ["M001", "subject-123", "mouse_7", "s1.2"])
     def test_valid_subject(
         self, tmp_path: Path, protocol_file: Path, subject: str
     ) -> None:
