@@ -5,12 +5,10 @@ from pathlib import Path
 import platformdirs
 # Default Names
 DEFAULT_DIR_NAME = "Bpod"
-DEFAULT_SUBDIRS = ["Config", "Calibration", "Protocols", "Data", "Logs"]
 DEFAULT_PROTOCOL_DIR_NAME = "Protocols"
 DEFAULT_DATA_DIR_NAME = "Data"
 DEFAULT_CONFIG_DIR_NAME = "Config"
 DEFAULT_LOG_DIR_NAME = "Logs"
-DEFAULT_BPODS_DIR_NAME = "Bpods"
 DEFAULT_CALIBRATION_DIR_NAME = "Calibration"
 
 # Defaults or unchanging paths
