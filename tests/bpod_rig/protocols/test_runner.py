@@ -2,7 +2,6 @@ import inspect
 import subprocess
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
@@ -123,9 +122,9 @@ class TestRunProtocol:
     ) -> None:
         calls: dict = {}
 
-        def fake_run(cmd: list[str], **kwargs: object) -> SimpleNamespace:
+        def fake_run(cmd: list[str], **kwargs: object) -> Mock:
             calls.update(cmd=cmd, **kwargs)
-            return SimpleNamespace(returncode=0)
+            return Mock(returncode=0)
 
         monkeypatch.setattr(subprocess, "run", fake_run)
         run_protocol(Path("p.py"), port="COM1")
@@ -138,8 +137,8 @@ class TestRunCommand:
     def _patch_settings(
         monkeypatch: pytest.MonkeyPatch, protocol_dir: Path, data_dir: Path
     ) -> None:
-        paths = SimpleNamespace(protocol_dir=protocol_dir, data_dir=data_dir)
-        monkeypatch.setattr(cli, "get_settings", lambda: SimpleNamespace(paths=paths))
+        paths = Mock(protocol_dir=protocol_dir, data_dir=data_dir)
+        monkeypatch.setattr(cli, "get_settings", lambda: Mock(paths=paths))
 
     def test_run_by_name(
         self, monkeypatch: pytest.MonkeyPatch, protocol_dir: Path, tmp_path: Path
