@@ -27,7 +27,6 @@ app.add_typer(protocols_app, name="protocols")
 app.add_typer(test_app, name="test")
 
 
-
 @app.command()
 def init() -> None:
 
