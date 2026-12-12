@@ -10,11 +10,21 @@ To run hardware tests with specific rig:
 
 import logging
 from collections.abc import Generator
+from pathlib import Path
 
 import pytest
 from bpod_core.bpod import Bpod
+from bpod_core.ipc import LocalServiceAdvertisement
 
 logger = logging.getLogger(__name__)
+
+
+@pytest.fixture(autouse=True)
+def local_discovery_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Keep advertisements of sessions started by tests out of the real runtime dir."""
+    monkeypatch.setattr(
+        LocalServiceAdvertisement, "_runtime_directory", tmp_path / "runtime"
+    )
 
 
 def pytest_addoption(parser: pytest.Parser):
