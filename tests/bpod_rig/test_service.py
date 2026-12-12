@@ -1,20 +1,19 @@
-"""Tests for the Parameters plugin and the session service."""
+"""Tests for the session service, its client and the Control plugin."""
 
 import datetime
 import threading
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Literal
+from typing import Any
 from unittest.mock import Mock
 
 import pytest
 from bpod_core.bpod import Bpod
 from bpod_core.ipc import RemoteError
-from pydantic import BaseModel, Field
 from typer.testing import CliRunner
 
 import bpod_rig.__main__ as cli
-from bpod_rig.plugins import Control, Parameters
+from bpod_rig.plugins import Control, Plugin
 from bpod_rig.service import SessionClient
 from bpod_rig.session import (
     BpodSession,
@@ -27,42 +26,16 @@ from bpod_rig.session import (
 NOW = datetime.datetime(2026, 12, 12, 14, 57, 34).astimezone()
 
 
-class Settings(BaseModel):
-    reward_ms: int = Field(30, gt=0)
-    side: Literal["left", "right"] = "left"
+class Echo(Plugin):
+    """A plugin answering every request with what it was sent."""
 
+    name = "echo"
 
-class TestParameters:
-    def test_changes_wait_for_sync(self) -> None:
-        parameters = Parameters(Settings)
-        assert parameters.handle("set", {"reward_ms": 50})["ok"]
-        assert parameters.values.reward_ms == 30
-        assert parameters.handle("get", None)["pending"] == {"reward_ms": 50}
-        assert parameters.sync().reward_ms == 50
-        assert parameters.handle("get", None)["pending"] == {}
+    def __init__(self, label: str = "echo") -> None:
+        self.label = label
 
-    def test_changes_accumulate_until_sync(self) -> None:
-        parameters = Parameters(Settings)
-        parameters.handle("set", {"reward_ms": 50})
-        parameters.handle("set", {"side": "right"})
-        assert parameters.sync() == Settings(reward_ms=50, side="right")
-
-    def test_invalid_change_is_rejected_and_not_kept(self) -> None:
-        parameters = Parameters(Settings)
-        parameters.handle("set", {"reward_ms": 50})
-        reply = parameters.handle("set", {"side": "up"})
-        assert not reply["ok"]
-        assert "side" in reply["errors"][0]
-        assert parameters.sync() == Settings(reward_ms=50)
-
-    def test_get_has_schema(self) -> None:
-        reply = Parameters(Settings).handle("get", None)
-        assert reply["values"] == {"reward_ms": 30, "side": "left"}
-        assert reply["schema"]["properties"]["reward_ms"]["exclusiveMinimum"] == 0
-
-    def test_unknown_operation_raises(self) -> None:
-        with pytest.raises(ValueError, match="Unknown operation"):
-            Parameters(Settings).handle("nope", None)
+    def handle(self, op: str, data: Any) -> dict[str, Any]:  # noqa: ANN401
+        return {"label": self.label, "op": op, "data": data}
 
 
 @pytest.fixture
@@ -111,24 +84,20 @@ def test_declaring_control_again_is_rejected(start_session) -> None:  # noqa: AN
 
 def test_duplicate_plugin_names_are_rejected(start_session) -> None:  # noqa: ANN001
     with pytest.raises(ValueError, match="same name"):
-        start_session(plugins=(Parameters(Settings), Parameters(Settings)))
+        start_session(plugins=(Echo(), Echo()))
 
 
 class TestEndToEnd:
     """A protocol and a panel talking over real ZeroMQ sockets."""
 
-    def test_panel_changes_parameters(self, start_session) -> None:  # noqa: ANN001
-        parameters = Parameters(Settings)
-        session = start_session(plugins=(parameters,))
+    def test_panel_talks_to_a_plugin(self, start_session) -> None:  # noqa: ANN001
+        session = start_session(plugins=(Echo(),))
         with SessionClient(session_dir=session.session_dir, timeout=5) as client:
-            assert client.request("parameters", "get")["values"]["reward_ms"] == 30
-            assert client.request("parameters", "set", {"reward_ms": 50})["ok"]
-            assert parameters.values.reward_ms == 30  # not until the protocol syncs
-            assert parameters.sync().reward_ms == 50
-            assert client.request("parameters", "get")["values"]["reward_ms"] == 50
+            reply = client.request("echo", "ping", {"a": 1})
+        assert reply == {"label": "echo", "op": "ping", "data": {"a": 1}}
 
     def test_unknown_plugin_raises_in_the_panel(self, start_session) -> None:  # noqa: ANN001
-        start_session(plugins=(Parameters(Settings),))
+        start_session()
         with (
             SessionClient(serial_number="1234", timeout=5) as client,
             pytest.raises(RemoteError),
@@ -136,14 +105,12 @@ class TestEndToEnd:
             client.request("nope", "get")
 
     def test_serial_number_picks_the_session(self, start_session) -> None:  # noqa: ANN001
-        start_session(plugins=(Parameters(Settings),))
-        start_session(
-            subject="s2",
-            serial_number="5678",
-            plugins=(Parameters(Settings, Settings(reward_ms=99)),),
-        )
+        start_session(plugins=(Echo("first"),))
+        start_session(subject="s2", serial_number="5678", plugins=(Echo("second"),))
         with SessionClient(serial_number="5678", timeout=5) as client:
-            assert client.request("parameters", "get")["values"]["reward_ms"] == 99
+            assert client.request("echo", "get")["label"] == "second"
+        with SessionClient(serial_number="1234", timeout=5) as client:
+            assert client.request("echo", "get")["label"] == "first"
 
     def test_no_matching_session_times_out(self) -> None:
         with pytest.raises(TimeoutError):

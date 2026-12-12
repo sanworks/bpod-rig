@@ -252,6 +252,9 @@ class BpodSession:
     """Lets other processes pause and stop the protocol.
 
     Call ``control.checkpoint()`` at the start of each trial.
+
+    >>> if control.checkpoint():
+    ...     break  # told to stop
     """
 
     service: SessionService
@@ -326,7 +329,7 @@ def start_bpod_session(
     bpod
         The connected Bpod. Created for you if not given.
     plugins
-        Extra plugins to enable for this session, such as ``Parameters``.
+        Extra plugins to enable for this session.
     _overrides
         Internal; replaces parts of the session that ``bpod run`` normally provides,
         mainly for tests. See :class:`SessionOverrides`.
@@ -377,6 +380,7 @@ def start_bpod_session(
     json_handler.write_json(
         MachineInfo.collect(bpod).model_dump_json(indent=2), config_dir, "machine"
     )
+    # Always use the control plugin
     control = Control()
     all_plugins = [control, *plugins]
     for plugin in all_plugins:
@@ -391,6 +395,7 @@ def start_bpod_session(
         },
         plugins=all_plugins,
     )
+
     return BpodSession(
         session_dir=session_dir,
         config=config,
