@@ -13,7 +13,12 @@ from bpod_rig.config import get_settings, startup
 from bpod_rig.config.startup import CLIStartupChoiceAdapter, initialize_bpod_system
 from bpod_rig.log import BpodLogger, get_log_config, get_logger
 from bpod_rig.protocols.runner import resolve_protocol, run_protocol
-from bpod_rig.session import SessionError, create_session_folder
+from bpod_rig.session import (
+    SessionConfig,
+    SessionError,
+    create_session_folder,
+    session_dir_for,
+)
 
 DEBUG = True
 
@@ -81,13 +86,16 @@ def run(
         raise typer.Exit(code=1) from e
 
     try:
-        session_dir = create_session_folder(
-            get_settings().paths.data_dir,
-            protocol_path,
-            subject,
-            port=port,
-            serial_number=serial_number,
+        config = SessionConfig.new(
+            protocol_path, subject, port=port, serial_number=serial_number
         )
+        session_dir = session_dir_for(
+            get_settings().paths.data_dir,
+            config.protocol,
+            config.subject,
+            config.started,
+        )
+        create_session_folder(session_dir, config)
     except (SessionError, ValueError, OSError) as e:
         logger.error("Could not create session: %s", e)  # noqa: TRY400
         print(f"[red]✖ {e}[/red]")
