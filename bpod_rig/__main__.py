@@ -9,10 +9,11 @@ from rich import print  # noqa: A004
 
 from bpod_rig.cli.protocols import app as protocols_app
 from bpod_rig.cli.test import app as test_app
-from bpod_rig.config import startup
+from bpod_rig.config import get_settings, startup
 from bpod_rig.config.startup import CLIStartupChoiceAdapter, initialize_bpod_system
 from bpod_rig.defaults import DEFAULT_BPOD_PATH
 from bpod_rig.log import BpodLogger, get_log_config, get_logger
+from bpod_rig.protocols.runner import resolve_protocol, run_protocol
 
 DEBUG = True
 
@@ -25,7 +26,6 @@ logger: BpodLogger = get_logger(__name__)
 app = typer.Typer(no_args_is_help=True)
 app.add_typer(protocols_app, name="protocols")
 app.add_typer(test_app, name="test")
-
 
 
 @app.command()
@@ -56,7 +56,7 @@ def run(
             ..., help="Name of the protocol file, or path to the protocol file"
         ),
     ],
-    subject: Annotated[str, typer.Argument(..., help="Subject identifier")],
+    subject: Annotated[str, typer.Argument(..., help="Subject identifier")],  # noqa: ARG001
     port: Annotated[str | None, typer.Option(..., help="COM port for the Bpod")] = None,
     serial_number: Annotated[
         int | None, typer.Option(..., help="Serial number of the Bpod")
@@ -70,8 +70,30 @@ def run(
 
     A protocol can be specified by its name if in protocol folder, or by a path to the
     protocol file.
+
+    The protocol runs in its own process. ``--port`` and ``--serial-number`` are handed
+    to it through the ``BPOD_OVERRIDE_*`` environment variables read by
+    ``bpod_core.bpod.Bpod``, so the protocol can simply call ``Bpod()``.
     """
-    raise NotImplementedError()
+    # TODO: `subject` and the rest of the session config are not passed on yet.
+    try:
+        protocol_path = resolve_protocol(
+            protocol, lambda: get_settings().paths.protocol_dir
+        )
+    except (FileNotFoundError, ValueError) as e:
+        # expected user error: no traceback needed
+        logger.error("Could not resolve protocol '%s': %s", protocol, e)  # noqa: TRY400
+        print(f"[red]✖ {e}[/red]")
+        raise typer.Exit(code=1) from e
+
+    logger.info("Running protocol: %s", protocol_path)
+    returncode = run_protocol(
+        protocol_path,
+        port=port,
+        serial_number=serial_number,
+        protocol_args=protocol_args,
+    )
+    raise typer.Exit(code=returncode)
 
 
 def main() -> None:
