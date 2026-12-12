@@ -48,7 +48,8 @@ class Control(Plugin):
         """Wait while paused. Return whether the protocol should stop."""
         with self._changed:
             while self._paused and not self._stop_requested:
-                self._changed.wait(0.5)  # not forever, so Ctrl+C gets through
+                # Wake up now and then: on Windows an untimed wait ignores Ctrl+C.
+                self._changed.wait(0.5)
             return self._stop_requested
 
     def handle(self, op: str, data: Any) -> dict[str, bool]:  # noqa: ANN401, ARG002

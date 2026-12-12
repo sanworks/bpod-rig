@@ -263,7 +263,7 @@ class BpodSession:
         default arguments. Either way, the port and serial number given to
         ``bpod run`` take priority over those the protocol passes to ``Bpod()``.
     plugins
-        Extra plugins to enable for this session, such as ``Parameters``.
+        Extra plugins to enable for this session.
 
     Raises
     ------
@@ -301,6 +301,9 @@ class BpodSession:
     """Lets other processes pause and stop the protocol.
 
     Call ``control.checkpoint()`` at the start of each trial.
+
+    >>> if control.checkpoint():
+    ...     break  # told to stop
     """
 
     service: Final[SessionService]
@@ -330,6 +333,7 @@ class BpodSession:
             logger.debug("No Bpod given: connecting to Bpod() with default arguments.")
             bpod = Bpod()
         MachineInfo.collect(bpod).save(session_dir)
+        # Always use the control plugin
         control = Control()
         all_plugins = [control, *plugins]
         for plugin in all_plugins:
@@ -344,6 +348,7 @@ class BpodSession:
             },
             plugins=all_plugins,
         )
+
         self.session_dir = session_dir
         self.config = config
         self.bpod = bpod
