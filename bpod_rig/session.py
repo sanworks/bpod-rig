@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
 
+from bpod_core.bpod import Bpod
 from pydantic import BaseModel, Field
 
 from bpod_rig import __version__
@@ -119,23 +120,36 @@ class SessionConfig(BaseModel):
 
 
 class MachineInfo(BaseModel):
-    """Information about the machine and software that ran the session."""
+    """Information about the machine, software and Bpod that ran the session."""
 
-    hostname: str
-    platform: str
-    python_version: str
-    bpod_rig_version: str
-    bpod_core_version: str
+    hostname: Annotated[str, Field(description="Network name of the machine.")]
+    platform: Annotated[
+        str, Field(description="Operating system and version, e.g. 'macOS-15.1-arm64'.")
+    ]
+    python_version: Annotated[
+        str,
+        Field(description="Version of the Python interpreter running the protocol."),
+    ]
+    bpod_rig_version: Annotated[
+        str, Field(description="Version of bpod-rig that ran the session.")
+    ]
+    bpod_core_version: Annotated[
+        str, Field(description="Version of bpod-core that ran the session.")
+    ]
+    port: Annotated[str, Field(description="Serial port the Bpod is connected to.")]
+    serial_number: Annotated[str, Field(description="Serial number of the Bpod.")]
 
     @classmethod
-    def collect(cls) -> "MachineInfo":
-        """Collect information about the current machine."""
+    def collect(cls, bpod: Bpod) -> "MachineInfo":
+        """Collect information about the current machine and the connected Bpod."""
         return cls(
             hostname=socket.gethostname(),
             platform=platform.platform(),
             python_version=sys.version.split()[0],
             bpod_rig_version=__version__,
             bpod_core_version=importlib.metadata.version("bpod-core"),
+            port=bpod.port,
+            serial_number=str(bpod.serial_number),
         )
 
 
@@ -193,14 +207,11 @@ def create_session_folder(
         raise SessionError(f"Session folder {session_dir} already exists.") from e
 
     json_handler.write_json(config.model_dump_json(indent=2), config_dir, "session")
-    json_handler.write_json(
-        MachineInfo.collect().model_dump_json(indent=2), config_dir, "machine"
-    )
     return session_dir
 
 
 @dataclass(frozen=True)
-class BpodSystem:
+class BpodSession:
     """A session as seen by a running protocol."""
 
     session_dir: Path
@@ -218,11 +229,18 @@ class BpodSystem:
         raise NotImplementedError("Saving of trial data not yet implemented.")
 
 
-def load_bpod_session(session_dir: Path | None = None) -> BpodSystem:
-    """Load this session's BpodSystem.
+def start_bpod_session(bpod: Bpod, session_dir: Path | None = None) -> BpodSession:
+    """Start this protocol's session: load its configuration and record the machine.
+
+    Writes ``config/machine.json`` with the machine, software versions and the port and
+    serial number of ``bpod``. These are only known once the Bpod is connected, which
+    is why this runs inside the protocol rather than when the session folder is
+    created. A session that is started again has its ``machine.json`` overwritten.
 
     Parameters
     ----------
+    bpod
+        The connected Bpod the protocol is running on.
     session_dir
         The session folder. Defaults to the one named by the
         ``BPOD_RIG_SESSION_DIR`` environment variable, which should automatically be
@@ -247,6 +265,11 @@ def load_bpod_session(session_dir: Path | None = None) -> BpodSystem:
                 "with `bpod run`, or pass the session folder explicitly."
             )
         session_dir = Path(env_value)
-    config_file = session_dir / CONFIG_DIR_NAME / SESSION_FILE_NAME
-    config = SessionConfig.model_validate_json(json_handler.read_json(config_file))
-    return BpodSystem(session_dir=session_dir, config=config)
+    config_dir = session_dir / CONFIG_DIR_NAME
+    config = SessionConfig.model_validate_json(
+        json_handler.read_json(config_dir / SESSION_FILE_NAME)
+    )
+    json_handler.write_json(
+        MachineInfo.collect(bpod).model_dump_json(indent=2), config_dir, "machine"
+    )
+    return BpodSession(session_dir=session_dir, config=config)

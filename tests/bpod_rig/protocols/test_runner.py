@@ -18,7 +18,7 @@ from bpod_rig.protocols.runner import (
     resolve_protocol,
     run_protocol,
 )
-from bpod_rig.session import ENV_SESSION_DIR, load_bpod_session
+from bpod_rig.session import ENV_SESSION_DIR, start_bpod_session
 
 
 @pytest.fixture
@@ -162,7 +162,9 @@ class TestRunCommand:
         assert seen["serial_number"] == 12
 
         # the protocol is handed a session folder holding its config
-        session = load_bpod_session(seen["session_dir"])
+        session = start_bpod_session(
+            Mock(spec=Bpod, port="COM3", serial_number="12"), seen["session_dir"]
+        )
         assert session.config.protocol == "myprotocol"
         assert session.config.subject == "subj"
         assert session.config.port == "COM3"
@@ -198,8 +200,10 @@ class TestSessionHandoff:
         protocol = protocol_dir / "myprotocol" / "myprotocol.py"
         out = tmp_path / "out.txt"
         protocol.write_text(
-            "from bpod_rig.session import load_bpod_session\n"
-            "c = load_bpod_session().config\n"
+            "from types import SimpleNamespace\n"
+            "from bpod_rig.session import start_bpod_session\n"
+            "bpod = SimpleNamespace(port='COM3', serial_number='12')\n"
+            "c = start_bpod_session(bpod).config\n"
             f"open({str(out)!r}, 'w').write(c.subject + '|' + c.protocol)\n"
         )
         session_dir = create_session_folder(tmp_path / "data", protocol, "subj1")
