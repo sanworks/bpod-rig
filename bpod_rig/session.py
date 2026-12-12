@@ -274,6 +274,7 @@ def start_bpod_session(
     overrides = _overrides or {}
     session_dir = overrides.get("session_dir")
     if session_dir is None:
+        # this is set prior to hand-off of the protocol process
         env_value = os.environ.get(ENV_SESSION_DIR)
         if not env_value:
             raise SessionError(
