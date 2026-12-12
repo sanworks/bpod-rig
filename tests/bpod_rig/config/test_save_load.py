@@ -7,8 +7,8 @@ from typing import TypedDict
 import pytest
 from pydantic_core import ValidationError
 
+from bpod_rig.config.bpod_paths import BpodPaths
 from bpod_rig.config.system_settings import (
-    BpodDir,
     SystemSettings,
     load_system_configuration,
 )
@@ -18,33 +18,35 @@ JSON_STRING = '{"first_key":{"second_key": "1234"}}'
 
 class TempConfigDict(TypedDict):
     system_settings: SystemSettings
-    config_dir: Path
     full_file_path: Path
     bpod_dir: Path
 
 
 @pytest.fixture
-def temp_config() -> Generator[TempConfigDict, None, None]:
+def temp_config(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> Generator[TempConfigDict, None, None]:
     """
     A pytest fixture that sets up a temporary directory structure and
     configuration objects for testing. It handles cleanup automatically
     after the test using it has finished.
     """
     # --- Setup ---
+    fake_system_dir = tmp_path
+    monkeypatch.setattr("bpod_rig.config.system_settings.SYSTEM_DIR", fake_system_dir)
+    # The config dir is now saved based on the location of the venv, monkeypatch so we
+    # do not mess with that directory
     bpod_dir = Path(tempfile.mkdtemp())
-    config_dir = bpod_dir.joinpath("Config")
-    sp = BpodDir.create(base_dir=bpod_dir)
+    sp = BpodPaths.create(base_dir=bpod_dir)
     ss = SystemSettings.create(paths=sp)
-    full_file_path = ss.paths.base_config_dir.joinpath("config.json")
+    full_file_path = fake_system_dir.joinpath("config.json")
 
     # Yield the created objects to the test function
     yield TempConfigDict(
         system_settings=ss,
-        config_dir=config_dir,
         full_file_path=full_file_path,
-        bpod_dir=bpod_dir,
     )
-
+    # TODO: we're using two temp file methods here, pick one
     # --- Teardown ---
     shutil.rmtree(bpod_dir, ignore_errors=True)
 
@@ -52,7 +54,6 @@ def temp_config() -> Generator[TempConfigDict, None, None]:
 class TestSave:
     def test_save(self, temp_config: TempConfigDict) -> None:
         """Tests that the configuration is saved to the default path correctly."""
-        temp_config["config_dir"].mkdir(exist_ok=True)
         save_path = temp_config["system_settings"].save_system_configuration()
         full_file_path = temp_config["full_file_path"]
 
@@ -64,12 +65,13 @@ class TestSave:
 
     def test_save_path_override(self, temp_config: TempConfigDict) -> None:
         """Tests that the configuration can be saved to a non-default directory."""
-        temp_config["config_dir"].mkdir(exist_ok=True)
+        save_dir = temp_config["system_settings"].paths.base_dir
+
         save_path = temp_config["system_settings"].save_system_configuration(
-            save_dir_override=temp_config["system_settings"].paths.base_dir
+            save_dir_override=save_dir
         )
 
-        alt_file_path = temp_config["bpod_dir"].joinpath("config.json")
+        alt_file_path = save_dir.joinpath("config.json")
 
         assert save_path == alt_file_path
         assert alt_file_path.exists()
@@ -77,31 +79,44 @@ class TestSave:
         with alt_file_path.open() as fs:
             assert fs.read() == temp_config["system_settings"].model_dump_json(indent=2)
 
-    def test_invalid_default_path(self, temp_config: TempConfigDict) -> None:
+    def test_invalid_default_path(
+        self, monkeypatch: pytest.MonkeyPatch, temp_config: TempConfigDict
+    ) -> None:
         """Tests that saving errors if the default directory does not exist."""
-        # Note: We don't create the config_dir here
+        monkeypatch.setattr(
+            "bpod_rig.config.system_settings.SYSTEM_DIR",
+            Path("this_file_does_not_exist"),
+        )
         with pytest.raises(FileNotFoundError):
             _ = temp_config["system_settings"].save_system_configuration()
 
     def test_invalid_override_path(self, temp_config: TempConfigDict) -> None:
         """Tests that saving errors if the override directory does not exist."""
-        invalid_dir = temp_config["bpod_dir"].joinpath("InvalidDir")
+        invalid_dir = Path("InvalidDir")
         with pytest.raises(FileNotFoundError):
             _ = temp_config["system_settings"].save_system_configuration(
                 save_dir_override=invalid_dir
             )
 
 
+@pytest.fixture
+def write_config(temp_config: TempConfigDict):
+    with temp_config["full_file_path"].open("w") as fs:
+        fs.write(temp_config["system_settings"].model_dump_json(indent=2))
+
+    with temp_config["full_file_path"].with_stem("config_bad").open("w") as fs:
+        fs.write(temp_config["system_settings"].model_dump_json(indent=2)[:-1])
+
+    with temp_config["full_file_path"].with_stem("config_bad_schema").open("w") as fs:
+        fs.write(JSON_STRING)
+
+
+@pytest.mark.usefixtures("write_config")
 class TestLoad:
     def test_load(self, temp_config: TempConfigDict) -> None:
         """Tests that a valid configuration file can be loaded
         into a SystemSettings object.
         """
-        temp_config["config_dir"].mkdir(exist_ok=True)
-
-        with temp_config["full_file_path"].open("w") as fs:
-            fs.write(temp_config["system_settings"].model_dump_json(indent=2))
-
         loaded_system_settings = load_system_configuration(
             temp_config["full_file_path"]
         )
@@ -109,24 +124,17 @@ class TestLoad:
 
     def test_bad_json(self, temp_config: TempConfigDict) -> None:
         """Tests that loading errors when the file contains invalid JSON."""
-        temp_config["config_dir"].mkdir(exist_ok=True)
-
-        with temp_config["full_file_path"].open("w") as fs:
-            fs.write(
-                temp_config["system_settings"].model_dump_json(indent=2)[:-1]
-            )  # Write incomplete JSON
-
         with pytest.raises(ValueError):
-            _ = load_system_configuration(temp_config["full_file_path"])
+            _ = load_system_configuration(
+                temp_config["full_file_path"].with_stem("config_bad")
+            )
 
     def test_invalid_schema(self, temp_config: TempConfigDict) -> None:
         """
         Tests that loading returns None when the JSON does not match the pydantic
         model schema.
         """
-        temp_config["config_dir"].mkdir(exist_ok=True)
-
-        with temp_config["full_file_path"].open("w") as fs:
-            fs.write(JSON_STRING)
         with pytest.raises(ValidationError):
-            _ = load_system_configuration(temp_config["full_file_path"])
+            _ = load_system_configuration(
+                temp_config["full_file_path"].with_stem("config_bad_schema")
+            )

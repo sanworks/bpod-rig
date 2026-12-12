@@ -6,16 +6,37 @@ from bpod_rig import examples, log
 logger = log.get_logger(__name__)
 
 
+_IGNORED_NAMES = {"__pycache__", ".gitkeep"}
+
+
 def copy_examples(
     source_key: str, destination: pathlib.Path, *, override_contents: bool = False
 ) -> None:
+    """Copy example files and subdirectories to a destination directory.
+
+    Parameters
+    ----------
+    source_key : str
+        Name of the example package exposed in `bpod_rig.examples.__all__`.
+    destination : pathlib.Path
+        Existing destination directory to copy the example items into.
+    override_contents : bool, optional
+        If True, copy even when `destination` is non-empty and overwrite existing
+        files and subdirectories (default: False).
+
+    Raises
+    ------
+    ValueError
+        If `source_key` is not in `bpod_rig.examples.__all__`.
+    FileNotFoundError
+        If `destination` does not exist.
+    """
     source_modules = examples.__all__
 
     if source_key not in source_modules:
         raise ValueError(
-            f"{source_key} is not a valid example source! \n"
-            f"Valid example sources are: {{",
-            ".join(source_modules)}}",
+            f"{source_key} is not a valid example source!\n"
+            f"Valid example sources are: {', '.join(source_modules)}"
         )
 
     if not destination.exists():
@@ -24,15 +45,28 @@ def copy_examples(
     logger.info("Copying %s files to %s", source_key, destination)
 
     destination_dir_contents = list(destination.iterdir())
-    # Since we verified source_Key is in __all__, this folder must exist
+    # Since we verified source_key is in __all__, this folder must exist
     source_file_dir = pathlib.Path(examples.__path__[0]) / source_key
-    source_items = source_file_dir.iterdir()
+    source_items = list(source_file_dir.iterdir())
 
     if len(destination_dir_contents) == 0 or override_contents:
-        for file in source_items:
+        if len(source_items) == 0:
+            logger.warning("No files to copy from %s", source_file_dir)
+            return
+        for item in source_items:
+            if item.name in _IGNORED_NAMES:
+                continue
             try:
-                logger.debug("Attempting to copy %s to %s...", file, destination)
-                shutil.copy2(file, destination)
-            except Exception:  # noqa: PERF203
-                logger.exception("Error copying %s!", file)
+                logger.debug("Attempting to copy %s to %s...", item, destination)
+                if item.is_dir():
+                    shutil.copytree(
+                        item,
+                        destination / item.name,
+                        dirs_exist_ok=override_contents,
+                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+                    )
+                else:
+                    shutil.copy2(item, destination)
+            except Exception:
+                logger.exception("Error copying %s!", item)
                 raise

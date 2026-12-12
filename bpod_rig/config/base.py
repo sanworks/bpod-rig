@@ -1,6 +1,6 @@
 """Base classes for configuration classes."""
 
-import datetime
+import datetime as dt
 import pathlib
 from typing import Annotated
 
@@ -23,15 +23,15 @@ class SettingsMetadata(BaseModel):
     model_config = ConfigDict()
 
     creation_date: Annotated[
-        datetime.date | PastDate,
+        dt.date | PastDate,
         Field(
             title="Settings Creation Date",
             description="Date that this settings model was instantiated",
         ),
-    ] = datetime.date.today()
+    ] = dt.date.today()
 
     modified_datetime: Annotated[
-        datetime.datetime | PastDate | None,  # Optional, but can be either type
+        dt.datetime | PastDate | None,  # Optional, but can be either type
         Field(
             None,
             title="Settings Save Date and Time",
@@ -52,16 +52,16 @@ class SettingsMetadata(BaseModel):
     # noinspection PyNestedDecorators
     @field_validator("creation_date", mode="after")
     @classmethod
-    def validate_nonfuture(cls, value: datetime.date) -> datetime.date:
-        if value is not None and value > datetime.date.today():
+    def validate_nonfuture(cls, value: dt.date) -> dt.date:
+        if value is not None and value > dt.date.today():
             raise ValueError(f"Provided creation_date {value} cannot be in the future!")
         return value
 
     # noinspection PyNestedDecorators
     @field_validator("modified_datetime", mode="after")
     @classmethod
-    def validate_nonfuture_datetime(cls, value: datetime.datetime) -> datetime.datetime:
-        if value is not None and value > datetime.datetime.now():
+    def validate_nonfuture_datetime(cls, value: dt.datetime) -> dt.datetime:
+        if value is not None and value > dt.datetime.now():
             raise ValueError(
                 f"Provided modified_datetime {value} cannot be in the future!"
             )
@@ -124,7 +124,7 @@ class ModelWithMetadata(BaseModel):
         -------
         None
         """
-        time = datetime.datetime.now()
+        time = dt.datetime.now()
         logger.debug("Setting modification time for [%s] to %s", self, time)
         self.metadata.modified_datetime = time
 

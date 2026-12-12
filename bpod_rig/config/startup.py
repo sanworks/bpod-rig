@@ -9,10 +9,12 @@ from typing import Protocol
 from pydantic import ValidationError
 
 from bpod_rig.cli.prompts import prompt_for_path, yes_no_prompt
-from bpod_rig.config import system_settings, utils
+from bpod_rig.config import system_settings
+from bpod_rig.config.bpod_paths import BpodPaths
+from bpod_rig.config.system_settings import SystemSettings
 from bpod_rig.defaults import (
-    DEFAULT_SUBDIRS,
-    SYSTEM_CONFIG_DIR,
+    _BPOD_RIG_PYTHON,
+    _SYSTEM_PYTHON,
     SYSTEM_CONFIG_FILE,
 )
 from bpod_rig.examples.copy import copy_examples
@@ -24,23 +26,14 @@ logger = logging.getLogger(__name__)
 class InitState(Enum):
     """Possible states during initialization process."""
 
-    NOT_INITIALIZED = auto()
-    """
-    The system has not been initialized.
-    This is the default state before any initialization logic runs.
-    """
-    INITIALIZED_VALID = auto()
-    """The system has been initialized and the Bpod directory is valid."""
-    INITIALIZED_INVALID = auto()
-    """The system has been initialized but the Bpod directory is invalid."""
-    ABORTED = auto()
-    """Process was aborted by the user."""
     COMPLETED = auto()
-    """Process completed successfully, new Bpod directory created."""
+    """Process completed successfully, Bpod directory initialized or reinitialized."""
     SKIPPED = auto()
     """Process was skipped because the system was already initialized and valid."""
+    ABORTED = auto()
+    """Process was aborted by the user."""
     FAILED = auto()
-    """Process failed."""
+    """Process failed or user declined reinitialization."""
 
 
 @dataclass
@@ -60,19 +53,17 @@ class InitResult:
     """The path to the Bpod directory that was initialized or verified."""
     copied_defaults: bool = False
     """Whether default files were copied to the Bpod directory."""
-    user_config_path: Path | None = None
-    """The path to the saved user configuration file, if applicable."""
-    system_config_path: Path | None = None
-    """The path to the saved system configuration file, if applicable."""
+    config_path: Path | None = None
+    """The path to the saved configuration file, if applicable."""
 
 
 class StartupChoiceProtocol(Protocol):
     """Each of the possible decisions during system initialization."""
 
-    def choose_override_path_first_init(self, default_path: Path) -> Path | None:
+    def choose_override_path(self, default_path: Path) -> Path | None:
         """
-        When the system is not initialized, ask the user if they want to override the
-        default path and if so, prompt them to enter a path.
+        When the system is not initialized or is being reinitialized, ask the user if
+        they want to override the default path and if so, prompt them to enter a path.
         Return the chosen path or None if the user aborts.
         """
         ...
@@ -106,10 +97,8 @@ class StartupChoiceProtocol(Protocol):
 
 
 class CLIStartupChoiceAdapter(StartupChoiceProtocol):
-    def choose_override_path_first_init(self, default_path: Path) -> Path | None:
-        override = yes_no_prompt(
-            f"Bpod has not been initialized. Override default path {default_path}?"
-        )
+    def choose_override_path(self, default_path: Path) -> Path | None:
+        override = yes_no_prompt(f"Override default path {default_path}?")
         if override is None:
             return None
         if not override:
@@ -141,7 +130,6 @@ def initialize_bpod_system(  # noqa: PLR0911
 ) -> InitResult:
     """Initialize the Bpod system on this machine.
 
-
     Parameters
     ----------
     choices : StartupChoiceProtocol
@@ -156,98 +144,114 @@ def initialize_bpod_system(  # noqa: PLR0911
     -------
     InitResult
         An object representing the outcome of the initialization process, including
-        the final state and any messages,
+        the final state and any messages.
     """
+    logger.info("Initializing bpod-rig")
+
     try:
+        environment_allowed = check_supported_environment()
+        if not environment_allowed:
+            return InitResult(
+                state=InitState.FAILED,
+                message=[
+                    "bpod-rig is NOT running inside a virtual environment!\n",
+                    "bpod-rig must be run from inside a virtual environment!\n",
+                    (
+                        "Please visit the bpod-rig wiki at"
+                        " https://bpod-rig.sanworks.io/installation for installation"
+                        " instructions. Exiting..."
+                    ),
+                ],
+            )
+
+        logger.debug("Virtual environment verified!")
+
         initialized = check_system_is_initialized()
         if not initialized:
-            exists = _create_system_config_dir_if_not_exists(logger)
-            if not exists:
-                return InitResult(
-                    state=InitState.FAILED,
-                    message="Failed to create system configuration directory."
-                    " Check permissions, available disk space, and/or logs.",
-                )
-            if check_system_config_exists():
-                reinit = choices.choose_reinitialize_invalid_system_config(
-                    SYSTEM_CONFIG_FILE
-                )
-                if reinit is None:
-                    return InitResult(
-                        state=InitState.ABORTED,
-                        message="User aborted reinitialize decision "
-                        "for invalid system config.",
-                        system_config_path=SYSTEM_CONFIG_FILE,
-                    )
-                if not reinit:
-                    return InitResult(
-                        state=InitState.INITIALIZED_INVALID,
-                        message="System configuration file is invalid "
-                        "and user declined reinitialization.",
-                        system_config_path=SYSTEM_CONFIG_FILE,
-                    )
+            logger.info("Initializing a new bpod-rig install!")
+            # System was never initialized, or we have no reference to paths
+            # Either way this is a fresh install
+            # TODO: accept bpod_dir via CLI or ENV.
+            # pseudocode: if external_bpod_dir_path -> create system_paths
+            return _execute_shared_setup(
+                choices=choices,
+                default_bpod_path=default_bpod_path,
+                logger=logger,
+            )
 
-            bpod_path = choices.choose_override_path_first_init(default_bpod_path)
-            if bpod_path is None:
+        # We found the system config file, can we read it?
+        logger.debug("Attempting to read system configuration from disk")
+        try:
+            # No reason to load this twice if it exists
+            sys_settings = system_settings.load_system_configuration(SYSTEM_CONFIG_FILE)
+            system_paths = sys_settings.paths
+            assert isinstance(system_paths, BpodPaths)
+            bpod_path = system_paths.base_dir
+        except (ValidationError, ValueError, TypeError, OSError) as exc:
+            # Uh oh, we cannot load the system settings
+            logger.warning("Unable to load system configuration from disk: %s", exc)
+            reinit = choices.choose_reinitialize_invalid_system_config(
+                SYSTEM_CONFIG_FILE
+            )
+            if reinit is None:
                 return InitResult(
                     state=InitState.ABORTED,
-                    message="User aborted path selection.",
+                    message="User aborted reinitialize decision"
+                    " for invalid system config.",
+                    config_path=SYSTEM_CONFIG_FILE,
                 )
-
-            copied_defaults = _initialize_system_config_dir(choices, bpod_path, logger)
-        else:
-            bpod_path = get_bpod_dir_from_system()
-            system_paths = system_settings.BpodDir.create(base_dir=bpod_path)
-            configuration_is_valid = system_paths.verify()
-            if not configuration_is_valid:
-                logger.info("Bpod directory at %s failed verification.", bpod_path)
-                reinit = choices.choose_reinitialize_invalid_dir(bpod_path)
-                if reinit is None:
-                    return InitResult(
-                        state=InitState.ABORTED,
-                        message="User aborted reinitialize decision.",
-                        bpod_path=bpod_path,
-                    )
-                if not reinit:
-                    return InitResult(
-                        state=InitState.INITIALIZED_INVALID,
-                        message="Directory invalid and reinitialize declined.",
-                        bpod_path=bpod_path,
-                    )
-
-                # If the user has chosen to reinitialise the choice is to copy the data
-                choices.choose_copy_defaults = lambda bpod_path: True  # noqa: ARG005
-                copied_defaults = _initialize_system_config_dir(
-                    choices, bpod_path, logger
-                )
-            else:
-                logger.info(
-                    "Bpod has already been initialized and is valid at %s",
-                    bpod_path,
-                )
-                bpod_dir = system_settings.BpodDir.create(base_dir=bpod_path)
-                logger.swap_stream(bpod_dir.log_dir)
+            if not reinit:
                 return InitResult(
-                    state=InitState.SKIPPED,
-                    message="Bpod is already initialized and valid.",
+                    state=InitState.FAILED,
+                    message="System configuration file is invalid and user"
+                    " declined reinitialization.",
+                    config_path=SYSTEM_CONFIG_FILE,
+                )
+
+            # We couldn't read the system config, but the user wants to reinitialize
+            logger.info(
+                "Reinitializing Bpod system after invalid system configuration."
+            )
+            return _execute_shared_setup(
+                choices=choices,
+                default_bpod_path=default_bpod_path,
+                logger=logger,
+            )
+
+        # Time to verify our directory structure
+        if not system_paths.verify():
+            logger.info("Bpod directory at %s failed verification.", bpod_path)
+            reinit = choices.choose_reinitialize_invalid_dir(bpod_path)
+            if reinit is None:
+                return InitResult(
+                    state=InitState.ABORTED,
+                    message="User aborted reinitialize decision.",
+                    bpod_path=bpod_path,
+                )
+            if not reinit:
+                return InitResult(
+                    state=InitState.FAILED,
+                    message="Directory invalid and reinitialize declined.",
                     bpod_path=bpod_path,
                 )
 
-        bpod_dir = system_settings.BpodDir.create(base_dir=bpod_path)
-        logger.swap_stream(bpod_dir.log_dir)
-        initial_system_config = utils.init_system_configuration(bpod_path)
-        user_config_path = initial_system_config.save_system_configuration()
-        system_config_path = initial_system_config.save_system_configuration(
-            save_dir_override=SYSTEM_CONFIG_DIR
-        )
+            # Directory failed verification, but the user chose to reinitialize!
+            logger.info("Reinitializing Bpod directory after failed verification.")
+            return _execute_shared_setup(
+                choices=choices,
+                default_bpod_path=default_bpod_path,
+                logger=logger,
+            )
+
+        # Update logging path and return verified system
+        logger.swap_stream(system_paths.log_dir)
         return InitResult(
-            state=InitState.COMPLETED,
-            message="Initialization successful.",
+            state=InitState.SKIPPED,
+            message="Bpod is already initialized and valid.",
             bpod_path=bpod_path,
-            copied_defaults=copied_defaults,
-            user_config_path=user_config_path,
-            system_config_path=system_config_path,
+            config_path=SYSTEM_CONFIG_FILE,
         )
+
     except Exception as exc:
         logger.exception("Unexpected error during initialization")
         return InitResult(
@@ -256,54 +260,79 @@ def initialize_bpod_system(  # noqa: PLR0911
         )
 
 
+def _execute_shared_setup(
+    choices: StartupChoiceProtocol,
+    default_bpod_path: Path,
+    logger: BpodLogger,
+) -> InitResult:
+    """Execute the shared setup sequence for fresh installation or reinitialization."""
+    # Does the user want to override the paths?
+    chosen_path = choices.choose_override_path(default_bpod_path)
+    if chosen_path is None:
+        return InitResult(
+            state=InitState.ABORTED,
+            message="User aborted path selection.",
+        )
+
+    # Ask if they want default calibration and protocols copied over
+    copy_defaults = choices.choose_copy_defaults(chosen_path)
+    if copy_defaults is None:
+        return InitResult(
+            state=InitState.ABORTED,
+            message="User aborted default files selection.",
+            bpod_path=chosen_path,
+        )
+
+    # Create the directory structure on disk
+    system_paths = BpodPaths.create(base_dir=chosen_path)
+    bpod_path = system_paths.base_dir
+    create_default_directories(system_paths)
+
+    # Populate default files if requested (overwrite stale/partial installs)
+    copied_defaults = False
+    if copy_defaults:
+        logger.info("Copying default files to %s (override=True)", bpod_path)
+        copy_default_files(system_paths, override=True)
+        copied_defaults = True
+    else:
+        logger.info("Skipped copying default files to %s", bpod_path)
+
+    # Point logging to the user's Bpod logs directory
+    logger.swap_stream(system_paths.log_dir)
+
+    # Save the system configuration to disk
+    initial_system_config = SystemSettings.create(system_paths)
+    config_path = initial_system_config.save_system_configuration()
+
+    return InitResult(
+        state=InitState.COMPLETED,
+        message="Initialization successful.",
+        bpod_path=bpod_path,
+        copied_defaults=copied_defaults,
+        config_path=config_path,
+    )
+
+
 def _initialize_system_config_dir(
-    choices: StartupChoiceProtocol, bpod_path: Path, logger: logging.Logger
+    choices: StartupChoiceProtocol, bpod_path: Path, *, override: bool = True
 ) -> bool:
     """Fill the directory with default files and folders, if the user chooses to."""
-    create_default_directories(bpod_path)
+    system_paths = BpodPaths.create(base_dir=bpod_path)
+    create_default_directories(system_paths)
     copy_default = choices.choose_copy_defaults(bpod_path)
     if copy_default:
         logger.info("Chose to copy default files to %s", bpod_path)
-        copy_default_files(bpod_path)
+        copy_default_files(system_paths, override=override)
         return True
     logger.info("Chose not to copy default files to %s", bpod_path)
     return False
 
 
-def _create_system_config_dir_if_not_exists(logger: logging.Logger) -> bool:
-    """Create the system configuration directory if it does not exist.
-    Returns True if the directory exists or was created successfully, False otherwise.
-    """
-    try:
-        if not SYSTEM_CONFIG_DIR.exists():
-            logger.debug(
-                "System configuration directory not found. Creating at %s",
-                SYSTEM_CONFIG_DIR,
-            )
-            SYSTEM_CONFIG_DIR.mkdir(parents=False, exist_ok=False)
-        else:
-            logger.debug("System configuration directory found: %s", SYSTEM_CONFIG_DIR)
-    except OSError:
-        logger.exception(
-            "Failed to create system configuration directory: %s",
-            SYSTEM_CONFIG_DIR,
-        )
-        return False
-    return True
-
-
-def create_default_directories(bpod_directory_path: Path) -> None:
+def create_default_directories(bpod_paths: BpodPaths) -> None:
     """Create the default Bpod folder structure.
 
-    The Bpod directory will be created inside the given path with the following
-    top-level subdirectories:
-
-        Bpod/
-            Config/
-            Calibration/
-            Protocols/
-            Data/
-            Logs/
+    Creates the base Bpod directory and all subdirectories defined on the given
+    `BpodPaths` instance (e.g., `Protocols/`, `Data/`, `Logs/`, `Calibration/`).
 
     This function only creates the directory structure — it does NOT populate
     default calibration or settings files. To copy default files, call
@@ -311,112 +340,82 @@ def create_default_directories(bpod_directory_path: Path) -> None:
 
     Parameters
     ----------
-    bpod_directory_path : pathlib.Path
-        The path to initialize the Bpod folder location
+    bpod_paths : BpodPaths
+        The BpodPaths instance specifying the base directory and subdirectories
+        to create.
 
     """
-    if not bpod_directory_path.exists():
-        logger.debug("Creating default Bpod user directory in %s", bpod_directory_path)
-        bpod_directory_path.mkdir(parents=True, exist_ok=True)
+    base_dir = bpod_paths.base_dir
+    if not base_dir.exists():
+        logger.debug("Creating default Bpod user directory in %s", base_dir)
+        base_dir.mkdir(parents=True, exist_ok=True)
     else:
-        logger.debug("Bpod user directory found: %s", bpod_directory_path)
+        logger.debug("Bpod user directory found: %s", base_dir)
 
-    # Create top-level subdirectories
-    for subdir in DEFAULT_SUBDIRS:
-        new_path = bpod_directory_path.joinpath(subdir)
-        if not new_path.exists():
-            logger.debug(
-                "Creating default subdirectory [%s] in %s", subdir, bpod_directory_path
-            )
-            new_path.mkdir(parents=True, exist_ok=True)
+    # Create subdirectories defined in BpodPaths
+    _, subdirs = bpod_paths.get_dirs()
+    for subdir in subdirs:
+        if not subdir.exists():
+            logger.debug("Creating default subdirectory: %s", subdir)
+            subdir.mkdir(parents=True, exist_ok=True)
         else:
-            logger.debug("Subdirectory [%s] already exists", subdir)
+            logger.debug("Subdirectory already exists: %s", subdir)
 
 
-def copy_default_files(bpod_folder_path: Path, *, override: bool = False) -> None:
-    """Function to copy default files into their respective folders.
+def copy_default_files(bpod_paths: BpodPaths, *, override: bool = False) -> None:
+    """Copy default files into their respective Bpod directories.
 
-    Copies the default calibration and configuration files from the examples module
-    to their respective directories.
+    Copies the default calibration and protocol files from the examples module to
+    their respective directories defined on the given `BpodPaths` instance.
 
     Parameters
     ----------
-    bpod_folder_path : pathlib.Path
-        Path to the Bpod directory
+    bpod_paths : BpodPaths
+        The BpodPaths instance specifying the target Bpod directories.
     override : bool, optional
-        Overwrite any existing files
+        Overwrite any existing files (default: False).
 
     Returns
     -------
     None
-
     """
-    # Locate target Calibration and Settings directories for this machine
-    calibration_dir = bpod_folder_path.joinpath("Calibration")
-    settings_dir = bpod_folder_path.joinpath("Config")
-
-    copy_examples("calibration", calibration_dir, override_contents=override)
-    copy_examples("settings", settings_dir, override_contents=override)
-
-
-def get_bpod_dir_from_system() -> Path:
-    """Attempts to get the Bpod directory path from the system configuration file.
-
-    Checks to see if the system configuration directory exists, if so, check to see
-    if there is a system configuration file. If there is attempt to read the Bpod
-    directory path from the configuration file.
-
-    Returns
-    -------
-    pathlib.Path
-        Path to the Bpod directory read from the system configuration file
-    """
-    # Attempt to load and read path from system configuration file
-    sys_settings = system_settings.load_system_configuration(SYSTEM_CONFIG_FILE)
-    return sys_settings.paths.base_dir
-
-
-def check_system_config_exists() -> bool:
-    """Checks whether the system configuration file exists.
-
-    Returns
-    -------
-    bool
-        True if the system configuration file exists, False otherwise.
-    """
-    if not SYSTEM_CONFIG_DIR.exists():
-        return False
-    logger.debug("System configuration directory found: %s", SYSTEM_CONFIG_DIR)
-    if not SYSTEM_CONFIG_FILE.exists():
-        return False
-    logger.debug("System configuration file found: %s", SYSTEM_CONFIG_FILE)
-    return True
+    copy_examples("calibration", bpod_paths.calibration_dir, override_contents=override)
+    copy_examples("protocols", bpod_paths.protocol_dir, override_contents=override)
 
 
 def check_system_is_initialized() -> bool:
     """Checks whether Bpod has been initialized on this system before.
 
-    If the system configuration directory does not exist, the system has
-    not been initialized
-    If the system configuration directory exists, but the system_config.json file
-    does not exist, the system likely has only been partially initialized and needs to
-    be reinitialized.
+    If the system configuration file does not exist, the system has
+    not been initialized.
 
     Returns
     -------
     bool
         True if system is initialized, False otherwise
     """
-    if not check_system_config_exists():
-        return False
+    if SYSTEM_CONFIG_FILE.exists():
+        logger.debug("System configuration file found: %s", SYSTEM_CONFIG_FILE)
+        return True
+    return False
 
-    try:
-        _ = system_settings.load_system_configuration(SYSTEM_CONFIG_FILE)
-    except ValidationError:
-        logger.exception(
-            "System configuration file is malformed: %s.",
-            SYSTEM_CONFIG_FILE,
+
+def check_supported_environment() -> bool:
+    """Checks whether bpod-rig is running from a supported environment.
+
+    bpod-rig is only supported when running inside a virtual environment. Using the
+    system python installation is not supported!
+
+    Returns
+    -------
+    bool
+        True if bpod-rig is running inside a virtual environment, False otherwise
+    """
+    if _SYSTEM_PYTHON == _BPOD_RIG_PYTHON:
+        logger.debug(
+            "bpod-rig interpreter: %s \nsystem interpreter: %s \n",
+            _BPOD_RIG_PYTHON,
+            _SYSTEM_PYTHON,
         )
         return False
-
     return True
