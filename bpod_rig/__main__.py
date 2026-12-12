@@ -71,12 +71,6 @@ def run(
 
     A protocol can be specified by its name if in protocol folder, or by a path to the
     protocol file.
-
-    The protocol runs in its own process. ``--port`` and ``--serial-number`` are handed
-    to it through the ``BPOD_OVERRIDE_*`` environment variables read by
-    ``bpod_core.bpod.Bpod``, so the protocol can simply call ``Bpod()``. A timestamped
-    session folder is created and its path is passed in ``BPOD_RIG_SESSION_DIR``;
-    protocols read it with ``bpod_rig.session.load_bpod_session()``.
     """
     try:
         protocol_path = resolve_protocol(
