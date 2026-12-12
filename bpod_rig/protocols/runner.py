@@ -8,6 +8,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from bpod_rig.protocols.manager import ProtocolManager
+from bpod_rig.session import ENV_SESSION_DIR
 
 # Environment variables read by ``bpod_core.bpod.Bpod.__init__``. They override the
 # arguments the protocol passes to ``Bpod()``. Keep in sync with bpod-core; a test
@@ -49,6 +50,7 @@ def build_bpod_env(
     port: str | None = None,
     serial_number: int | str | None = None,
     base_env: Mapping[str, str] | None = None,
+    session_dir: Path | None = None,
 ) -> dict[str, str]:
     """Build the environment for a protocol process.
 
@@ -60,6 +62,8 @@ def build_bpod_env(
         Serial number of the Bpod, exported as ``BPOD_OVERRIDE_SERIAL_NUMBER``.
     base_env
         Environment to extend. Defaults to the current process' environment.
+    session_dir
+        Session folder, exported as ``BPOD_RIG_SESSION_DIR``.
 
     Returns
     -------
@@ -70,6 +74,8 @@ def build_bpod_env(
         env[ENV_PORT] = port
     if serial_number is not None:
         env[ENV_SERIAL_NUMBER] = str(serial_number)
+    if session_dir is not None:
+        env[ENV_SESSION_DIR] = str(session_dir)
     return env
 
 
@@ -87,6 +93,7 @@ def run_protocol(
     *,
     port: str | None = None,
     serial_number: int | str | None = None,
+    session_dir: Path | None = None,
     protocol_args: str | None = None,
 ) -> int:
     """Run a protocol in a subprocess and wait for it to finish.
@@ -99,6 +106,8 @@ def run_protocol(
         Serial port of the Bpod, exported as ``BPOD_OVERRIDE_PORT``.
     serial_number
         Serial number of the Bpod, exported as ``BPOD_OVERRIDE_SERIAL_NUMBER``.
+    session_dir
+        Session folder, exported as ``BPOD_RIG_SESSION_DIR``.
     protocol_args
         Additional arguments to pass to the protocol script. Will be split into a list
         using :func:`shlex.split`.
@@ -109,7 +118,7 @@ def run_protocol(
     """
     result = subprocess.run(  # noqa: S603
         build_command(protocol_path, protocol_args),
-        env=build_bpod_env(port, serial_number),
+        env=build_bpod_env(port, serial_number, session_dir=session_dir),
         check=False,
     )
     return result.returncode

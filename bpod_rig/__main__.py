@@ -14,6 +14,7 @@ from bpod_rig.config.startup import CLIStartupChoiceAdapter, initialize_bpod_sys
 from bpod_rig.defaults import DEFAULT_BPOD_PATH
 from bpod_rig.log import BpodLogger, get_log_config, get_logger
 from bpod_rig.protocols.runner import resolve_protocol, run_protocol
+from bpod_rig.session import SessionError, create_session_folder
 
 DEBUG = True
 
@@ -56,7 +57,7 @@ def run(
             ..., help="Name of the protocol file, or path to the protocol file"
         ),
     ],
-    subject: Annotated[str, typer.Argument(..., help="Subject identifier")],  # noqa: ARG001
+    subject: Annotated[str, typer.Argument(..., help="Subject identifier")],
     port: Annotated[str | None, typer.Option(..., help="COM port for the Bpod")] = None,
     serial_number: Annotated[
         int | None, typer.Option(..., help="Serial number of the Bpod")
@@ -73,9 +74,10 @@ def run(
 
     The protocol runs in its own process. ``--port`` and ``--serial-number`` are handed
     to it through the ``BPOD_OVERRIDE_*`` environment variables read by
-    ``bpod_core.bpod.Bpod``, so the protocol can simply call ``Bpod()``.
+    ``bpod_core.bpod.Bpod``, so the protocol can simply call ``Bpod()``. A timestamped
+    session folder is created and its path is passed in ``BPOD_RIG_SESSION_DIR``;
+    protocols read it with ``bpod_rig.session.load_bpod_session()``.
     """
-    # TODO: `subject` and the rest of the session config are not passed on yet.
     try:
         protocol_path = resolve_protocol(
             protocol, lambda: get_settings().paths.protocol_dir
@@ -86,11 +88,25 @@ def run(
         print(f"[red]✖ {e}[/red]")
         raise typer.Exit(code=1) from e
 
-    logger.info("Running protocol: %s", protocol_path)
+    try:
+        session_dir = create_session_folder(
+            get_settings().paths.data_dir,
+            protocol_path,
+            subject,
+            port=port,
+            serial_number=serial_number,
+        )
+    except (SessionError, ValueError, OSError) as e:
+        logger.error("Could not create session: %s", e)  # noqa: TRY400
+        print(f"[red]✖ {e}[/red]")
+        raise typer.Exit(code=1) from e
+
+    logger.info("Running protocol %s, session folder %s", protocol_path, session_dir)
     returncode = run_protocol(
         protocol_path,
         port=port,
         serial_number=serial_number,
+        session_dir=session_dir,
         protocol_args=protocol_args,
     )
     raise typer.Exit(code=returncode)

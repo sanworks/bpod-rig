@@ -18,6 +18,7 @@ from bpod_rig.protocols.runner import (
     resolve_protocol,
     run_protocol,
 )
+from bpod_rig.session import ENV_SESSION_DIR, load_bpod_session
 
 
 @pytest.fixture
@@ -62,6 +63,10 @@ class TestBuildBpodEnv:
         env = build_bpod_env("COM3")
         assert env["SOME_VAR"] == "x"
         assert env[ENV_PORT] == "COM3"
+
+    def test_sets_session_dir(self, tmp_path: Path) -> None:
+        env = build_bpod_env(base_env={}, session_dir=tmp_path)
+        assert env == {ENV_SESSION_DIR: str(tmp_path)}
 
     def test_overrides_inherited_values(self) -> None:
         env = build_bpod_env("COM4", base_env={ENV_PORT: "COM3"})
@@ -129,14 +134,17 @@ class TestRunProtocol:
 
 
 class TestRunCommand:
-    def test_run_by_name(
-        self, monkeypatch: pytest.MonkeyPatch, protocol_dir: Path
+    @staticmethod
+    def _patch_settings(
+        monkeypatch: pytest.MonkeyPatch, protocol_dir: Path, data_dir: Path
     ) -> None:
-        monkeypatch.setattr(
-            cli,
-            "get_settings",
-            lambda: SimpleNamespace(paths=SimpleNamespace(protocol_dir=protocol_dir)),
-        )
+        paths = SimpleNamespace(protocol_dir=protocol_dir, data_dir=data_dir)
+        monkeypatch.setattr(cli, "get_settings", lambda: SimpleNamespace(paths=paths))
+
+    def test_run_by_name(
+        self, monkeypatch: pytest.MonkeyPatch, protocol_dir: Path, tmp_path: Path
+    ) -> None:
+        self._patch_settings(monkeypatch, protocol_dir, tmp_path / "data")
         seen: dict = {}
 
         def fake_run_protocol(path: Path, **kwargs: object) -> int:
@@ -153,13 +161,47 @@ class TestRunCommand:
         assert seen["port"] == "COM3"
         assert seen["serial_number"] == 12
 
-    def test_unknown_protocol_exits_1(
-        self, monkeypatch: pytest.MonkeyPatch, protocol_dir: Path
+        # the protocol is handed a session folder holding its config
+        session = load_bpod_session(seen["session_dir"])
+        assert session.config.protocol == "myprotocol"
+        assert session.config.subject == "subj"
+        assert session.config.port == "COM3"
+        assert session.config.serial_number == "12"
+        assert seen["session_dir"].is_relative_to(tmp_path / "data")
+
+    def test_invalid_subject_exits_1(
+        self, monkeypatch: pytest.MonkeyPatch, protocol_dir: Path, tmp_path: Path
     ) -> None:
-        monkeypatch.setattr(
-            cli,
-            "get_settings",
-            lambda: SimpleNamespace(paths=SimpleNamespace(protocol_dir=protocol_dir)),
-        )
+        self._patch_settings(monkeypatch, protocol_dir, tmp_path / "data")
+        run = Mock()
+        monkeypatch.setattr(cli, "run_protocol", run)
+        result = CliRunner().invoke(cli.app, ["run", "myprotocol", "../evil"])
+        assert result.exit_code == 1
+        run.assert_not_called()
+        assert not (tmp_path / "data").exists()
+
+    def test_unknown_protocol_exits_1(
+        self, monkeypatch: pytest.MonkeyPatch, protocol_dir: Path, tmp_path: Path
+    ) -> None:
+        self._patch_settings(monkeypatch, protocol_dir, tmp_path / "data")
         result = CliRunner().invoke(cli.app, ["run", "nope", "subj"])
         assert result.exit_code == 1
+
+
+class TestSessionHandoff:
+    def test_protocol_process_loads_its_session(
+        self, protocol_dir: Path, tmp_path: Path
+    ) -> None:
+        """A real subprocess finds its config through BPOD_RIG_SESSION_DIR."""
+        from bpod_rig.session import create_session_folder  # noqa: PLC0415
+
+        protocol = protocol_dir / "myprotocol" / "myprotocol.py"
+        out = tmp_path / "out.txt"
+        protocol.write_text(
+            "from bpod_rig.session import load_bpod_session\n"
+            "c = load_bpod_session().config\n"
+            f"open({str(out)!r}, 'w').write(c.subject + '|' + c.protocol)\n"
+        )
+        session_dir = create_session_folder(tmp_path / "data", protocol, "subj1")
+        assert run_protocol(protocol, session_dir=session_dir) == 0
+        assert out.read_text() == "subj1|myprotocol"
