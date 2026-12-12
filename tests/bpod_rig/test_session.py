@@ -8,6 +8,7 @@ from unittest.mock import Mock
 import pytest
 from bpod_core.bpod import Bpod
 
+import bpod_rig.session as session_module
 from bpod_rig.session import (
     ENV_SESSION_DIR,
     BpodSession,
@@ -158,11 +159,36 @@ class TestStartSession:
         assert isinstance(session, BpodSession)
         assert session.session_dir == session_dir
         assert session.config_dir == session_dir / "config"
+        assert session.bpod is bpod
         config = session.config
         assert config.protocol == "stage1"
         assert config.subject == "s1"
         assert config.port == "COM3"
         assert config.started == NOW
+
+    def test_creates_bpod_if_not_given(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        protocol_file: Path,
+        bpod: Mock,
+    ) -> None:
+        session_dir = make_session(tmp_path, protocol_file)
+        bpod_class = Mock(return_value=bpod)
+        monkeypatch.setattr(session_module, "Bpod", bpod_class)
+        session = start_bpod_session(_overrides={"session_dir": session_dir})
+        bpod_class.assert_called_once_with()
+        assert session.bpod is bpod
+        assert (session_dir / "config" / "machine.json").is_file()
+
+    def test_bad_session_folder_does_not_create_bpod(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        bpod_class = Mock()
+        monkeypatch.setattr(session_module, "Bpod", bpod_class)
+        with pytest.raises(FileNotFoundError):
+            start_bpod_session(_overrides={"session_dir": tmp_path})
+        bpod_class.assert_not_called()
 
     def test_writes_machine_json(
         self, tmp_path: Path, protocol_file: Path, bpod: Mock
