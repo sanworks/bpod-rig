@@ -7,6 +7,7 @@ import platform
 import re
 import socket
 import sys
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, TypedDict
@@ -18,6 +19,8 @@ from bpod_rig import __version__
 from bpod_rig.defaults import SESSION_TIME_FORMAT
 from bpod_rig.IO import json_handler
 from bpod_rig.log import get_logger
+from bpod_rig.plugins import Control, Plugin
+from bpod_rig.service import SessionService
 
 logger = get_logger(__name__)
 
@@ -245,6 +248,15 @@ class BpodSession:
     bpod: Bpod
     """The connected Bpod the protocol is running on."""
 
+    control: Control
+    """Lets other processes pause and stop the protocol.
+
+    Call ``control.checkpoint()`` at the start of each trial.
+    """
+
+    service: SessionService
+    """Lets other processes reach the session's plugins."""
+
     def __post_init__(self) -> None:
         if not self.session_dir.exists():
             raise SessionError(f"Session folder {self.session_dir} does not exist.")
@@ -294,7 +306,10 @@ class SessionOverrides(TypedDict, total=False):
 
 
 def start_bpod_session(
-    bpod: Bpod | None = None, *, _overrides: SessionOverrides | None = None
+    bpod: Bpod | None = None,
+    *,
+    plugins: Sequence[Plugin] = (),
+    _overrides: SessionOverrides | None = None,
 ) -> BpodSession:
     """Start the session of the running protocol.
 
@@ -309,9 +324,9 @@ def start_bpod_session(
     Parameters
     ----------
     bpod
-        The Bpod the protocol runs on. If omitted, ``Bpod()`` is called with its
-        default arguments. Either way, the port and serial number given to
-        ``bpod run`` take priority over those the protocol passes to ``Bpod()``.
+        The connected Bpod. Created for you if not given.
+    plugins
+        Extra plugins to enable for this session, such as ``Parameters``.
     _overrides
         Internal; replaces parts of the session that ``bpod run`` normally provides,
         mainly for tests. See :class:`SessionOverrides`.
@@ -362,8 +377,24 @@ def start_bpod_session(
     json_handler.write_json(
         MachineInfo.collect(bpod).model_dump_json(indent=2), config_dir, "machine"
     )
+    control = Control()
+    all_plugins = [control, *plugins]
+    for plugin in all_plugins:
+        plugin.attach(bpod)
+    service = SessionService(
+        session_dir,
+        name=session_dir.name,
+        properties={
+            "serial_number": str(bpod.serial_number),
+            "subject": config.subject,
+            "protocol": config.protocol,
+        },
+        plugins=all_plugins,
+    )
     return BpodSession(
         session_dir=session_dir,
         config=config,
         bpod=bpod,
+        control=control,
+        service=service,
     )
