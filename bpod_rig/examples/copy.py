@@ -67,6 +67,6 @@ def copy_examples(
                     )
                 else:
                     shutil.copy2(item, destination)
-            except Exception:  # noqa: PERF203
+            except Exception:
                 logger.exception("Error copying %s!", item)
                 raise

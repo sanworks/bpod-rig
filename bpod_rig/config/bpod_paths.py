@@ -136,14 +136,13 @@ class BpodPaths(ModelWithMetadata):
 
     def verify(self) -> bool:
         dir_verified = True
-        sp_fields, paths = self.get_dirs()
+        _, paths = self.get_dirs()
         for _path in paths:
             if not _path.exists():
                 logger.error("Bpod subdirectory %s does not exist", _path)
                 dir_verified = False
 
         return dir_verified
-
 
     def get_dirs(self) -> tuple[list[str], list[Path]]:
         fields_to_skip = ["metadata", "base_dir"]

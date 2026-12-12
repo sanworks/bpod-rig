@@ -151,7 +151,6 @@ class SystemSettings(ModelWithMetadata):
             Path
                 Path to the saved file is returned
         """
-
         logger.info("Saving system configuration as JSON!")
         self.update_modification_time()
 

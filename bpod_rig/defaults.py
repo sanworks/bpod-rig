@@ -1,8 +1,10 @@
 """Module to hold a bunch of default values that are references in multiple places."""
+
 import sys
 from pathlib import Path
 
 import platformdirs
+
 # Default Names
 DEFAULT_DIR_NAME = "Bpod"
 DEFAULT_PROTOCOL_DIR_NAME = "Protocols"

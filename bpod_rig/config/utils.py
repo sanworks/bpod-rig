@@ -1,6 +1,5 @@
-from pathlib import Path
-
 from bpod_rig import log
+
 # from bpod_rig.config.system_settings import BpodDir, SystemSettings
 
 logger = log.get_logger(__name__)

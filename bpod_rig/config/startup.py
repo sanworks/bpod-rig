@@ -98,9 +98,7 @@ class StartupChoiceProtocol(Protocol):
 
 class CLIStartupChoiceAdapter(StartupChoiceProtocol):
     def choose_override_path(self, default_path: Path) -> Path | None:
-        override = yes_no_prompt(
-            f"Override default path {default_path}?"
-        )
+        override = yes_no_prompt(f"Override default path {default_path}?")
         if override is None:
             return None
         if not override:
@@ -156,11 +154,13 @@ def initialize_bpod_system(  # noqa: PLR0911
             return InitResult(
                 state=InitState.FAILED,
                 message=[
-                    "bpod-rig is NOT running inside a virtual environment!\n"
-                    "bpod-rig must be run from inside a virtual environment!\n"
-                    "Please visit the bpod-rig wiki at"
-                    " https://bpod-rig.sanworks.io/installation for installation"
-                    " instructions. Exiting..."
+                    "bpod-rig is NOT running inside a virtual environment!\n",
+                    "bpod-rig must be run from inside a virtual environment!\n",
+                    (
+                        "Please visit the bpod-rig wiki at"
+                        " https://bpod-rig.sanworks.io/installation for installation"
+                        " instructions. Exiting..."
+                    ),
                 ],
             )
 
@@ -183,9 +183,7 @@ def initialize_bpod_system(  # noqa: PLR0911
         logger.debug("Attempting to read system configuration from disk")
         try:
             # No reason to load this twice if it exists
-            sys_settings = system_settings.load_system_configuration(
-                SYSTEM_CONFIG_FILE
-            )
+            sys_settings = system_settings.load_system_configuration(SYSTEM_CONFIG_FILE)
             system_paths = sys_settings.paths
             assert isinstance(system_paths, BpodPaths)
             bpod_path = system_paths.base_dir
@@ -198,18 +196,22 @@ def initialize_bpod_system(  # noqa: PLR0911
             if reinit is None:
                 return InitResult(
                     state=InitState.ABORTED,
-                    message="User aborted reinitialize decision for invalid system config.",
+                    message="User aborted reinitialize decision"
+                    " for invalid system config.",
                     config_path=SYSTEM_CONFIG_FILE,
                 )
             if not reinit:
                 return InitResult(
                     state=InitState.FAILED,
-                    message="System configuration file is invalid and user declined reinitialization.",
+                    message="System configuration file is invalid and user"
+                    " declined reinitialization.",
                     config_path=SYSTEM_CONFIG_FILE,
                 )
 
             # We couldn't read the system config, but the user wants to reinitialize
-            logger.info("Reinitializing Bpod system after invalid system configuration.")
+            logger.info(
+                "Reinitializing Bpod system after invalid system configuration."
+            )
             return _execute_shared_setup(
                 choices=choices,
                 default_bpod_path=default_bpod_path,
