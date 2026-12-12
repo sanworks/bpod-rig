@@ -15,7 +15,6 @@ from bpod_rig.config.system_settings import SystemSettings
 from bpod_rig.defaults import (
     _BPOD_RIG_PYTHON,
     _SYSTEM_PYTHON,
-    DEFAULT_SUBDIRS,
     SYSTEM_CONFIG_FILE,
 )
 from bpod_rig.examples.copy import copy_examples
@@ -285,7 +284,7 @@ def _execute_shared_setup(
     # Create the directory structure on disk
     system_paths = BpodPaths.create(base_dir=chosen_path)
     bpod_path = system_paths.base_dir
-    create_default_directories(bpod_path)
+    create_default_directories(system_paths)
 
     # Populate default files if requested (overwrite stale/partial installs)
     copied_defaults = False
@@ -316,7 +315,7 @@ def _initialize_system_config_dir(
     choices: StartupChoiceProtocol, bpod_path: Path, *, override: bool = True
 ) -> bool:
     """Fill the directory with default files and folders, if the user chooses to."""
-    create_default_directories(bpod_path)
+    create_default_directories(BpodPaths.create(base_dir=bpod_path))
     copy_default = choices.choose_copy_defaults(bpod_path)
     if copy_default:
         logger.info("Chose to copy default files to %s", bpod_path)
@@ -326,18 +325,11 @@ def _initialize_system_config_dir(
     return False
 
 
-def create_default_directories(bpod_directory_path: Path) -> None:
+def create_default_directories(bpod_paths: BpodPaths) -> None:
     """Create the default Bpod folder structure.
 
-    The Bpod directory will be created inside the given path with the following
-    top-level subdirectories:
-
-        Bpod/
-            Config/
-            Calibration/
-            Protocols/
-            Data/
-            Logs/
+    Creates the base Bpod directory and all subdirectories defined on the given
+    `BpodPaths` instance (e.g., `Protocols/`, `Data/`, `Logs/`, `Calibration/`).
 
     This function only creates the directory structure — it does NOT populate
     default calibration or settings files. To copy default files, call
@@ -345,27 +337,26 @@ def create_default_directories(bpod_directory_path: Path) -> None:
 
     Parameters
     ----------
-    bpod_directory_path : pathlib.Path
-        The path to initialize the Bpod folder location
+    bpod_paths : BpodPaths
+        The BpodPaths instance specifying the base directory and subdirectories
+        to create.
 
     """
-    #TODO: Dynamically choose/create these files
-    if not bpod_directory_path.exists():
-        logger.debug("Creating default Bpod user directory in %s", bpod_directory_path)
-        bpod_directory_path.mkdir(parents=True, exist_ok=True)
+    base_dir = bpod_paths.base_dir
+    if not base_dir.exists():
+        logger.debug("Creating default Bpod user directory in %s", base_dir)
+        base_dir.mkdir(parents=True, exist_ok=True)
     else:
-        logger.debug("Bpod user directory found: %s", bpod_directory_path)
+        logger.debug("Bpod user directory found: %s", base_dir)
 
-    # Create top-level subdirectories
-    for subdir in DEFAULT_SUBDIRS:
-        new_path = bpod_directory_path.joinpath(subdir)
-        if not new_path.exists():
-            logger.debug(
-                "Creating default subdirectory [%s] in %s", subdir, bpod_directory_path
-            )
-            new_path.mkdir(parents=True, exist_ok=True)
+    # Create subdirectories defined in BpodPaths
+    _, subdirs = bpod_paths.get_dirs()
+    for subdir in subdirs:
+        if not subdir.exists():
+            logger.debug("Creating default subdirectory: %s", subdir)
+            subdir.mkdir(parents=True, exist_ok=True)
         else:
-            logger.debug("Subdirectory [%s] already exists", subdir)
+            logger.debug("Subdirectory already exists: %s", subdir)
 
 
 def copy_default_files(bpod_folder_path: Path, *, override: bool = False) -> None:
