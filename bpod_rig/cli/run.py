@@ -1,5 +1,3 @@
-"""The ``bpod run`` command."""
-
 from typing import Annotated
 
 import typer
