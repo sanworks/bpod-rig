@@ -3,8 +3,10 @@
 import datetime
 import json
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
+from bpod_core.bpod import Bpod
 
 from bpod_rig.session import (
     ENV_SESSION_DIR,
@@ -12,9 +14,9 @@ from bpod_rig.session import (
     MachineInfo,
     SessionError,
     create_session_folder,
-    load_bpod_session,
     session_dir_for,
     session_name,
+    start_bpod_session,
     subject_dir,
     validate_subject,
 )
@@ -28,6 +30,12 @@ def protocol_file(tmp_path: Path) -> Path:
     path.parent.mkdir(parents=True)
     path.write_text("")
     return path
+
+
+@pytest.fixture
+def bpod() -> Mock:
+    """Stands in for a connected ``Bpod``; ``spec`` rejects attributes it lacks."""
+    return Mock(spec=Bpod, port="/dev/ttyACM0", serial_number="1234")
 
 
 def test_env_var_name() -> None:
@@ -66,7 +74,8 @@ class TestCreateSession:
             data / "stage1" / "subject-123" / "subject-123_stage1_20261212T145734"
         )
         assert (session_dir / "config" / "session.json").is_file()
-        assert (session_dir / "config" / "machine.json").is_file()
+        # machine.json needs the connected Bpod: written by start_bpod_session
+        assert not (session_dir / "config" / "machine.json").exists()
 
     def test_session_json_contents(self, tmp_path: Path, protocol_file: Path) -> None:
         session_dir = create_session_folder(
@@ -80,17 +89,12 @@ class TestCreateSession:
         assert Path(raw["protocol_path"]) == protocol_file.absolute()
 
     def test_unspecified_bpod_is_null(
-        self, tmp_path: Path, protocol_file: Path
+        self, tmp_path: Path, protocol_file: Path, bpod: Mock
     ) -> None:
         session_dir = create_session_folder(tmp_path, protocol_file, "s1", now=NOW)
-        config = load_bpod_session(session_dir).config
+        config = start_bpod_session(bpod, session_dir).config
         assert config.port is None
         assert config.serial_number is None
-
-    def test_machine_json_contents(self, tmp_path: Path, protocol_file: Path) -> None:
-        session_dir = create_session_folder(tmp_path, protocol_file, "s1", now=NOW)
-        raw = (session_dir / "config" / "machine.json").read_text()
-        assert MachineInfo.model_validate_json(raw) == MachineInfo.collect()
 
     def test_same_second_collision_raises(
         self, tmp_path: Path, protocol_file: Path
@@ -118,12 +122,12 @@ class TestCreateSession:
         assert session_dir.parent.name == subject
 
 
-class TestLoadSession:
-    def test_roundtrip(self, tmp_path: Path, protocol_file: Path) -> None:
+class TestStartSession:
+    def test_roundtrip(self, tmp_path: Path, protocol_file: Path, bpod: Mock) -> None:
         session_dir = create_session_folder(
             tmp_path, protocol_file, "s1", port="COM3", now=NOW
         )
-        session = load_bpod_session(session_dir)
+        session = start_bpod_session(bpod, session_dir)
         assert isinstance(session, BpodSession)
         assert session.session_dir == session_dir
         assert session.config_dir == session_dir / "config"
@@ -133,27 +137,44 @@ class TestLoadSession:
         assert config.port == "COM3"
         assert config.started == NOW
 
+    def test_writes_machine_json(
+        self, tmp_path: Path, protocol_file: Path, bpod: Mock
+    ) -> None:
+        session_dir = create_session_folder(tmp_path, protocol_file, "s1", now=NOW)
+        start_bpod_session(bpod, session_dir)
+        raw = (session_dir / "config" / "machine.json").read_text()
+        info = MachineInfo.model_validate_json(raw)
+        assert info == MachineInfo.collect(bpod)
+        assert info.port == "/dev/ttyACM0"
+        assert info.serial_number == "1234"
+
     def test_defaults_to_env_var(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, protocol_file: Path
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        protocol_file: Path,
+        bpod: Mock,
     ) -> None:
         session_dir = create_session_folder(tmp_path, protocol_file, "s1", now=NOW)
         monkeypatch.setenv(ENV_SESSION_DIR, str(session_dir))
-        assert load_bpod_session().config.subject == "s1"
+        assert start_bpod_session(bpod).config.subject == "s1"
 
     def test_loading_does_not_revalidate_subject(
-        self, tmp_path: Path, protocol_file: Path
+        self, tmp_path: Path, protocol_file: Path, bpod: Mock
     ) -> None:
         """An old session stays loadable if the subject rules change later."""
         session_dir = create_session_folder(tmp_path, protocol_file, "s1", now=NOW)
         config_file = session_dir / "config" / "session.json"
         config_file.write_text(config_file.read_text().replace('"s1"', '"odd subject"'))
-        assert load_bpod_session(session_dir).config.subject == "odd subject"
+        assert start_bpod_session(bpod, session_dir).config.subject == "odd subject"
 
-    def test_unset_env_var_raises(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_unset_env_var_raises(
+        self, monkeypatch: pytest.MonkeyPatch, bpod: Mock
+    ) -> None:
         monkeypatch.delenv(ENV_SESSION_DIR, raising=False)
         with pytest.raises(SessionError, match=ENV_SESSION_DIR):
-            load_bpod_session()
+            start_bpod_session(bpod)
 
-    def test_missing_config_raises(self, tmp_path: Path) -> None:
+    def test_missing_config_raises(self, tmp_path: Path, bpod: Mock) -> None:
         with pytest.raises(FileNotFoundError):
-            load_bpod_session(tmp_path)
+            start_bpod_session(bpod, tmp_path)
