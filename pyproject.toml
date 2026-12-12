@@ -24,6 +24,9 @@ dependencies = [
     "typer>=0.25.1",
 ]
 
+[tool.uv.sources]
+bpod-core = { path = "../bpod-core", editable = true }
+
 [project.optional-dependencies]
 gui = [
     "qtpy==2.4.3",
