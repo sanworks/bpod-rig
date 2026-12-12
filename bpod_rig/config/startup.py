@@ -290,7 +290,7 @@ def _execute_shared_setup(
     copied_defaults = False
     if copy_defaults:
         logger.info("Copying default files to %s (override=True)", bpod_path)
-        copy_default_files(bpod_path, override=True)
+        copy_default_files(system_paths, override=True)
         copied_defaults = True
     else:
         logger.info("Skipped copying default files to %s", bpod_path)
@@ -315,11 +315,12 @@ def _initialize_system_config_dir(
     choices: StartupChoiceProtocol, bpod_path: Path, *, override: bool = True
 ) -> bool:
     """Fill the directory with default files and folders, if the user chooses to."""
-    create_default_directories(BpodPaths.create(base_dir=bpod_path))
+    system_paths = BpodPaths.create(base_dir=bpod_path)
+    create_default_directories(system_paths)
     copy_default = choices.choose_copy_defaults(bpod_path)
     if copy_default:
         logger.info("Chose to copy default files to %s", bpod_path)
-        copy_default_files(bpod_path, override=override)
+        copy_default_files(system_paths, override=override)
         return True
     logger.info("Chose not to copy default files to %s", bpod_path)
     return False
@@ -359,30 +360,25 @@ def create_default_directories(bpod_paths: BpodPaths) -> None:
             logger.debug("Subdirectory already exists: %s", subdir)
 
 
-def copy_default_files(bpod_folder_path: Path, *, override: bool = False) -> None:
-    """Function to copy default files into their respective folders.
+def copy_default_files(bpod_paths: BpodPaths, *, override: bool = False) -> None:
+    """Copy default files into their respective Bpod directories.
 
-    Copies the default calibration and configuration files from the examples module
-    to their respective directories.
+    Copies the default calibration and protocol files from the examples module to
+    their respective directories defined on the given `BpodPaths` instance.
 
     Parameters
     ----------
-    bpod_folder_path : pathlib.Path
-        Path to the Bpod directory
+    bpod_paths : BpodPaths
+        The BpodPaths instance specifying the target Bpod directories.
     override : bool, optional
-        Overwrite any existing files
+        Overwrite any existing files (default: False).
 
     Returns
     -------
     None
-
     """
-    # Locate target Calibration and Settings directories for this machine
-    calibration_dir = bpod_folder_path.joinpath("Calibration")
-    settings_dir = bpod_folder_path.joinpath("Config")
-
-    copy_examples("calibration", calibration_dir, override_contents=override)
-    copy_examples("settings", settings_dir, override_contents=override)
+    copy_examples("calibration", bpod_paths.calibration_dir, override_contents=override)
+    copy_examples("protocols", bpod_paths.protocol_dir, override_contents=override)
 
 
 def check_system_is_initialized() -> bool:
