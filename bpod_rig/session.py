@@ -228,6 +228,9 @@ class BpodSession:
     config: SessionConfig
     """The configuration loaded from ``config/session.json``."""
 
+    bpod: Bpod
+    """The connected Bpod the protocol is running on."""
+
     @property
     def config_dir(self) -> Path:
         """The folder holding the session's configuration files."""
@@ -249,14 +252,14 @@ class SessionOverrides(TypedDict, total=False):
 
 
 def start_bpod_session(
-    bpod: Bpod, *, _overrides: SessionOverrides | None = None
+    bpod: Bpod | None = None, *, _overrides: SessionOverrides | None = None
 ) -> BpodSession:
     """Start this protocol's session.
 
     Parameters
     ----------
     bpod
-        The connected Bpod the protocol is running on.
+        The connected Bpod. Created for you if not given.
     _overrides
         Overrides that protocol authors should not need to touch.
 
@@ -286,7 +289,14 @@ def start_bpod_session(
     config = SessionConfig.model_validate_json(
         json_handler.read_json(config_dir / SESSION_FILE_NAME)
     )
+    if bpod is None:
+        # after the config is read, so a bad session folder fails before connecting
+        bpod = Bpod()
     json_handler.write_json(
         MachineInfo.collect(bpod).model_dump_json(indent=2), config_dir, "machine"
     )
-    return BpodSession(session_dir=session_dir, config=config)
+    return BpodSession(
+        session_dir=session_dir,
+        config=config,
+        bpod=bpod,
+    )
