@@ -33,8 +33,8 @@ wheels = [
 
 [[package]]
 name = "bpod-core"
-version = "0.1.0a14"
-source = { editable = "../bpod-core" }
+version = "0.1.0a16"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cachetools" },
     { name = "filelock" },
@@ -51,132 +51,15 @@ dependencies = [
     { name = "pyserial" },
     { name = "pyyaml" },
     { name = "pyzmq" },
-    { name = "qtpy" },
     { name = "typing-extensions" },
     { name = "tzdata", marker = "sys_platform == 'win32'" },
     { name = "xxhash" },
     { name = "zeroconf", version = "0.152.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "zeroconf", version = "0.154.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "cachetools", specifier = ">=7" },
-    { name = "filelock", specifier = "~=3.20" },
-    { name = "graphviz", specifier = ">=0.21" },
-    { name = "msgspec", specifier = ">=0.21" },
-    { name = "numpy", specifier = "~=2.0" },
-    { name = "packaging", specifier = ">=25" },
-    { name = "platformdirs", specifier = "~=4.4" },
-    { name = "polars", specifier = "~=1.38" },
-    { name = "psutil", specifier = ">=7" },
-    { name = "pydantic", specifier = "~=2.0" },
-    { name = "pydantic-extra-types", specifier = "~=2.0" },
-    { name = "pyserial", specifier = "~=3.5" },
-    { name = "pyyaml", specifier = ">=6" },
-    { name = "pyzmq", specifier = ">=27" },
-    { name = "qtpy", specifier = "~=2.4" },
-    { name = "typing-extensions", specifier = ">=4.13" },
-    { name = "tzdata", marker = "sys_platform == 'win32'" },
-    { name = "xxhash", specifier = ">=3.6" },
-    { name = "zeroconf", specifier = ">=0.149" },
-]
-
-[package.metadata.requires-dev]
-ci = [
-    { name = "coveralls", specifier = ">=4.0.1" },
-    { name = "pytest-github-actions-annotate-failures", specifier = ">=0.3.0" },
-]
-dev = [
-    { name = "appdirs-stubs", specifier = ">=0.1" },
-    { name = "docutils-stubs", specifier = ">=0.0.22" },
-    { name = "matplotlib", marker = "python_full_version >= '3.14'", specifier = ">=3.10" },
-    { name = "mypy", specifier = ">=2.3" },
-    { name = "myst-parser", marker = "python_full_version >= '3.14'", specifier = ">=5.1" },
-    { name = "packaging", specifier = ">=25.0" },
-    { name = "pandas", marker = "python_full_version >= '3.14'", specifier = ">=2.3" },
-    { name = "pyarrow", marker = "python_full_version >= '3.14'", specifier = ">=23.0" },
-    { name = "pyside6-essentials", specifier = ">=6.11" },
-    { name = "pytest", specifier = ">=8.3" },
-    { name = "pytest-cov", specifier = ">=6.1" },
-    { name = "pytest-mock", specifier = ">=3.14" },
-    { name = "pytest-qt", specifier = ">=4.5" },
-    { name = "pytest-xvfb", specifier = ">=3.1" },
-    { name = "ruff", specifier = ">=0.9" },
-    { name = "ruff", specifier = ">=0.11" },
-    { name = "shibuya", marker = "python_full_version >= '3.14'", specifier = ">=2026.7.12" },
-    { name = "sphinx", marker = "python_full_version >= '3.14'", specifier = "~=9.1" },
-    { name = "sphinx-autobuild", marker = "python_full_version >= '3.14'", specifier = ">=2024.10.3" },
-    { name = "sphinx-autodoc-typehints", marker = "python_full_version >= '3.14'", specifier = ">=3.10" },
-    { name = "sphinx-copybutton", marker = "python_full_version >= '3.14'", specifier = ">=0.5" },
-    { name = "sphinx-design", marker = "python_full_version >= '3.14'", specifier = ">=0.6" },
-    { name = "sphinx-github-style", marker = "python_full_version >= '3.14'", specifier = ">=1.2" },
-    { name = "sphinx-jsonschema", marker = "python_full_version >= '3.14'", specifier = ">=1.19" },
-    { name = "sphinx-llm", marker = "python_full_version >= '3.14'", specifier = ">=1.1.0" },
-    { name = "sphinx-notfound-page", marker = "python_full_version >= '3.14'", specifier = ">=1.1.0" },
-    { name = "sphinx-sitemap", marker = "python_full_version >= '3.14'", specifier = ">=2.9.0" },
-    { name = "sphinxext-opengraph", marker = "python_full_version >= '3.14'", specifier = ">=0.13" },
-    { name = "tox", specifier = ">=4.36" },
-    { name = "tox-uv", specifier = ">=0.7" },
-    { name = "types-cachetools", specifier = ">=7" },
-    { name = "types-docutils", specifier = ">=0.22" },
-    { name = "types-psutil", specifier = ">=7" },
-    { name = "types-pyserial", specifier = "~=3.5" },
-    { name = "types-pyyaml", specifier = ">=6" },
-]
-doc = [
-    { name = "matplotlib", marker = "python_full_version >= '3.14'", specifier = ">=3.10" },
-    { name = "myst-parser", marker = "python_full_version >= '3.14'", specifier = ">=5.1" },
-    { name = "pandas", marker = "python_full_version >= '3.14'", specifier = ">=2.3" },
-    { name = "pyarrow", marker = "python_full_version >= '3.14'", specifier = ">=23.0" },
-    { name = "shibuya", marker = "python_full_version >= '3.14'", specifier = ">=2026.7.12" },
-    { name = "sphinx", marker = "python_full_version >= '3.14'", specifier = "~=9.1" },
-    { name = "sphinx-autobuild", marker = "python_full_version >= '3.14'", specifier = ">=2024.10.3" },
-    { name = "sphinx-autodoc-typehints", marker = "python_full_version >= '3.14'", specifier = ">=3.10" },
-    { name = "sphinx-copybutton", marker = "python_full_version >= '3.14'", specifier = ">=0.5" },
-    { name = "sphinx-design", marker = "python_full_version >= '3.14'", specifier = ">=0.6" },
-    { name = "sphinx-github-style", marker = "python_full_version >= '3.14'", specifier = ">=1.2" },
-    { name = "sphinx-jsonschema", marker = "python_full_version >= '3.14'", specifier = ">=1.19" },
-    { name = "sphinx-llm", marker = "python_full_version >= '3.14'", specifier = ">=1.1.0" },
-    { name = "sphinx-notfound-page", marker = "python_full_version >= '3.14'", specifier = ">=1.1.0" },
-    { name = "sphinx-sitemap", marker = "python_full_version >= '3.14'", specifier = ">=2.9.0" },
-    { name = "sphinxext-opengraph", marker = "python_full_version >= '3.14'", specifier = ">=0.13" },
-]
-lint = [{ name = "ruff", specifier = ">=0.9" }]
-test = [
-    { name = "appdirs-stubs", specifier = ">=0.1" },
-    { name = "docutils-stubs", specifier = ">=0.0.22" },
-    { name = "mypy", specifier = ">=2.3" },
-    { name = "packaging", specifier = ">=25.0" },
-    { name = "pyside6-essentials", specifier = ">=6.11" },
-    { name = "pytest", specifier = ">=8.3" },
-    { name = "pytest-cov", specifier = ">=6.1" },
-    { name = "pytest-mock", specifier = ">=3.14" },
-    { name = "pytest-qt", specifier = ">=4.5" },
-    { name = "pytest-xvfb", specifier = ">=3.1" },
-    { name = "ruff", specifier = ">=0.9" },
-    { name = "ruff", specifier = ">=0.11" },
-    { name = "tox", specifier = ">=4.36" },
-    { name = "tox-uv", specifier = ">=0.7" },
-    { name = "types-cachetools", specifier = ">=7" },
-    { name = "types-docutils", specifier = ">=0.22" },
-    { name = "types-psutil", specifier = ">=7" },
-    { name = "types-pyserial", specifier = "~=3.5" },
-    { name = "types-pyyaml", specifier = ">=6" },
-]
-tox = [
-    { name = "tox", specifier = ">=4.36" },
-    { name = "tox-uv", specifier = ">=0.7" },
-]
-typing = [
-    { name = "appdirs-stubs", specifier = ">=0.1" },
-    { name = "docutils-stubs", specifier = ">=0.0.22" },
-    { name = "mypy", specifier = ">=2.3" },
-    { name = "types-cachetools", specifier = ">=7" },
-    { name = "types-docutils", specifier = ">=0.22" },
-    { name = "types-psutil", specifier = ">=7" },
-    { name = "types-pyserial", specifier = "~=3.5" },
-    { name = "types-pyyaml", specifier = ">=6" },
+sdist = { url = "https://files.pythonhosted.org/packages/14/88/73d109e015ac7b8ec4294d82f782b4b7221416be642f489c4d36fd1a17cc/bpod_core-0.1.0a16.tar.gz", hash = "sha256:869ab54fec1a9f03d325e459799e91f21585922d5409dfad26be721122ad41ac", size = 329923, upload-time = "2026-11-01T18:28:29.761Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ab/9e/7a96a377668072979320f9399e4f0471cf66a53d5d24484cf7b5e7880c66/bpod_core-0.1.0a16-py3-none-any.whl", hash = "sha256:70f7c97234181355642d4513b14741d7b608a9958537e754c2ee0f964bed86dd", size = 121289, upload-time = "2026-11-01T18:28:28.079Z" },
 ]
 
 [[package]]
@@ -211,7 +94,7 @@ test = [
 
 [package.metadata]
 requires-dist = [
-    { name = "bpod-core", editable = "../bpod-core" },
+    { name = "bpod-core", specifier = "==0.1.0a16" },
     { name = "platformdirs", specifier = ">=4.5.1" },
     { name = "pydantic", specifier = ">=2.12.0" },
     { name = "pytest", marker = "extra == 'test'", specifier = ">=9.0.2" },
@@ -1185,18 +1068,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/49/0e/3f0d0d335c6b3abb9b7b723776d0b21fa7f3a6c819a0db6097059aada160/pyzmq-27.1.0-pp311-pypy311_pp73-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:53b40f8ae006f2734ee7608d59ed661419f087521edbfc2149c3932e9c14808c", size = 567747, upload-time = "2025-09-08T23:09:52.698Z" },
     { url = "https://files.pythonhosted.org/packages/a1/cf/f2b3784d536250ffd4be70e049f3b60981235d70c6e8ce7e3ef21e1adb25/pyzmq-27.1.0-pp311-pypy311_pp73-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:f605d884e7c8be8fe1aa94e0a783bf3f591b84c24e4bc4f3e7564c82ac25e271", size = 747371, upload-time = "2025-09-08T23:09:54.563Z" },
     { url = "https://files.pythonhosted.org/packages/01/1b/5dbe84eefc86f48473947e2f41711aded97eecef1231f4558f1f02713c12/pyzmq-27.1.0-pp311-pypy311_pp73-win_amd64.whl", hash = "sha256:c9f7f6e13dff2e44a6afeaf2cf54cee5929ad64afaf4d40b50f93c58fc687355", size = 544862, upload-time = "2025-09-08T23:09:56.509Z" },
-]
-
-[[package]]
-name = "qtpy"
-version = "2.4.3"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "packaging" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/70/01/392eba83c8e47b946b929d7c46e0f04b35e9671f8bb6fc36b6f7945b4de8/qtpy-2.4.3.tar.gz", hash = "sha256:db744f7832e6d3da90568ba6ccbca3ee2b3b4a890c3d6fbbc63142f6e4cdf5bb", size = 66982, upload-time = "2025-02-11T15:09:25.759Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/69/76/37c0ccd5ab968a6a438f9c623aeecc84c202ab2fabc6a8fd927580c15b5a/QtPy-2.4.3-py3-none-any.whl", hash = "sha256:72095afe13673e017946cc258b8d5da43314197b741ed2890e563cf384b51aa1", size = 95045, upload-time = "2025-02-11T15:09:24.162Z" },
 ]
 
 [[package]]
