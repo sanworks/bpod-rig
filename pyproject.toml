@@ -24,9 +24,6 @@ dependencies = [
     "typer>=0.25.1",
 ]
 
-[tool.uv.sources]
-bpod-core = { path = "../bpod-core", editable = true }
-
 [project.optional-dependencies]
 gui = [
     "qtpy==2.4.3",
@@ -51,7 +48,16 @@ Issues = "https://github.com/sanworks/bpod-rig/issues"
 Repository = "https://github.com/sanworks/bpod-rig.git"
 
 [tool.setuptools.packages]
-find = { where = [""], include = ["*", "examples", "tests"], exclude = ["scripts*", "docs*"] }
+find = { where = [
+    "",
+], include = [
+    "*",
+    "examples",
+    "tests",
+], exclude = [
+    "scripts*",
+    "docs*",
+] }
 # We want to include the examples folder in the wheel incase its needed
 # We need to explicitly include examples as it is a reserved name
 # We also include tests so users can verify installation on their systems
