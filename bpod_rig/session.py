@@ -83,7 +83,7 @@ def session_name(subject: str, protocol: str, started: datetime.datetime) -> str
     Returns
     -------
         ``<subject>_<protocol>_<YYYYMMDDTHHMMSS>``, e.g.
-        ``rat7_stage1_20261212T154631``.
+        ``mouse7_stage1_20261212T154631``.
     """
     return f"{subject}_{protocol}_{started.strftime(SESSION_TIME_FORMAT)}"
 
