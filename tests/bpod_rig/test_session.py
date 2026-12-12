@@ -1,0 +1,159 @@
+"""Tests for creating and loading session folders."""
+
+import datetime
+import json
+from pathlib import Path
+
+import pytest
+
+from bpod_rig.session import (
+    ENV_SESSION_DIR,
+    BpodSession,
+    MachineInfo,
+    SessionError,
+    create_session_folder,
+    load_bpod_session,
+    session_dir_for,
+    session_name,
+    subject_dir,
+    validate_subject,
+)
+
+NOW = datetime.datetime(2026, 12, 12, 14, 57, 34).astimezone()
+
+
+@pytest.fixture
+def protocol_file(tmp_path: Path) -> Path:
+    path = tmp_path / "protocols" / "stage1" / "stage1.py"
+    path.parent.mkdir(parents=True)
+    path.write_text("")
+    return path
+
+
+def test_env_var_name() -> None:
+    assert ENV_SESSION_DIR == "BPOD_RIG_SESSION_DIR"
+
+
+class TestSessionPaths:
+    def test_session_name_format(self) -> None:
+        # Gen2's name, but keeping the 'T' of datestr(now, 30)
+        assert session_name("rat7", "stage1", NOW) == "rat7_stage1_20261212T145734"
+
+    def test_subject_dir(self, tmp_path: Path) -> None:
+        assert subject_dir(tmp_path, "stage1", "rat7") == tmp_path / "stage1" / "rat7"
+
+    def test_session_dir_for(self, tmp_path: Path) -> None:
+        assert session_dir_for(tmp_path, "stage1", "rat7", NOW) == (
+            tmp_path / "stage1" / "rat7" / "rat7_stage1_20261212T145734"
+        )
+
+    @pytest.mark.parametrize("subject", ["..", "a/b", "../x", ""])
+    def test_subject_dir_rejects_unsafe_subject(
+        self, tmp_path: Path, subject: str
+    ) -> None:
+        with pytest.raises(ValueError, match="Invalid subject"):
+            subject_dir(tmp_path, "stage1", subject)
+
+    def test_validate_subject_returns_value(self) -> None:
+        assert validate_subject("rat_7") == "rat_7"
+
+
+class TestCreateSession:
+    def test_folder_layout(self, tmp_path: Path, protocol_file: Path) -> None:
+        data = tmp_path / "data"
+        session_dir = create_session_folder(data, protocol_file, "subject-123", now=NOW)
+        assert session_dir == (
+            data / "stage1" / "subject-123" / "subject-123_stage1_20261212T145734"
+        )
+        assert (session_dir / "config" / "session.json").is_file()
+        assert (session_dir / "config" / "machine.json").is_file()
+
+    def test_session_json_contents(self, tmp_path: Path, protocol_file: Path) -> None:
+        session_dir = create_session_folder(
+            tmp_path, protocol_file, "s1", port="COM3", serial_number=12, now=NOW
+        )
+        raw = json.loads((session_dir / "config" / "session.json").read_text())
+        assert raw["protocol"] == "stage1"
+        assert raw["subject"] == "s1"
+        assert raw["port"] == "COM3"
+        assert raw["serial_number"] == "12"
+        assert Path(raw["protocol_path"]) == protocol_file.absolute()
+
+    def test_unspecified_bpod_is_null(
+        self, tmp_path: Path, protocol_file: Path
+    ) -> None:
+        session_dir = create_session_folder(tmp_path, protocol_file, "s1", now=NOW)
+        config = load_bpod_session(session_dir).config
+        assert config.port is None
+        assert config.serial_number is None
+
+    def test_machine_json_contents(self, tmp_path: Path, protocol_file: Path) -> None:
+        session_dir = create_session_folder(tmp_path, protocol_file, "s1", now=NOW)
+        raw = (session_dir / "config" / "machine.json").read_text()
+        assert MachineInfo.model_validate_json(raw) == MachineInfo.collect()
+
+    def test_same_second_collision_raises(
+        self, tmp_path: Path, protocol_file: Path
+    ) -> None:
+        create_session_folder(tmp_path, protocol_file, "s1", now=NOW)
+        with pytest.raises(SessionError):
+            create_session_folder(tmp_path, protocol_file, "s1", now=NOW)
+
+    @pytest.mark.parametrize(
+        "subject", ["", "..", ".hidden", "a/b", "a\\b", "../x", "-flag", "a b"]
+    )
+    def test_invalid_subject_creates_nothing(
+        self, tmp_path: Path, protocol_file: Path, subject: str
+    ) -> None:
+        data = tmp_path / "data"
+        with pytest.raises(ValueError, match="Invalid subject"):
+            create_session_folder(data, protocol_file, subject)
+        assert not data.exists()
+
+    @pytest.mark.parametrize("subject", ["M001", "subject-123", "rat_7", "s1.2"])
+    def test_valid_subject(
+        self, tmp_path: Path, protocol_file: Path, subject: str
+    ) -> None:
+        session_dir = create_session_folder(tmp_path, protocol_file, subject, now=NOW)
+        assert session_dir.parent.name == subject
+
+
+class TestLoadSession:
+    def test_roundtrip(self, tmp_path: Path, protocol_file: Path) -> None:
+        session_dir = create_session_folder(
+            tmp_path, protocol_file, "s1", port="COM3", now=NOW
+        )
+        session = load_bpod_session(session_dir)
+        assert isinstance(session, BpodSession)
+        assert session.session_dir == session_dir
+        assert session.config_dir == session_dir / "config"
+        config = session.config
+        assert config.protocol == "stage1"
+        assert config.subject == "s1"
+        assert config.port == "COM3"
+        assert config.started == NOW
+
+    def test_defaults_to_env_var(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, protocol_file: Path
+    ) -> None:
+        session_dir = create_session_folder(tmp_path, protocol_file, "s1", now=NOW)
+        monkeypatch.setenv(ENV_SESSION_DIR, str(session_dir))
+        assert load_bpod_session().config.subject == "s1"
+
+    def test_loading_does_not_revalidate_subject(
+        self, tmp_path: Path, protocol_file: Path
+    ) -> None:
+        """An old session stays loadable if the subject rules change later."""
+        session_dir = create_session_folder(tmp_path, protocol_file, "s1", now=NOW)
+        config_file = session_dir / "config" / "session.json"
+        config_file.write_text(config_file.read_text().replace('"s1"', '"odd subject"'))
+        assert load_bpod_session(session_dir).config.subject == "odd subject"
+
+    def test_unset_env_var_raises(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv(ENV_SESSION_DIR, raising=False)
+        with pytest.raises(SessionError, match=ENV_SESSION_DIR):
+            load_bpod_session()
+
+    def test_missing_config_raises(self, tmp_path: Path) -> None:
+        with pytest.raises(FileNotFoundError):
+            load_bpod_session(tmp_path)
