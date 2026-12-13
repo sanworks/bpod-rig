@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from typer.testing import CliRunner
 
 import bpod_rig.__main__ as cli
-from bpod_rig.client import SessionClient
+from bpod_rig.client import SessionClient, find_sessions
 from bpod_rig.plugins import (
     Control,
     ControlClient,
@@ -126,6 +126,25 @@ class TestEndToEnd:
     def test_no_matching_session_times_out(self) -> None:
         with pytest.raises(TimeoutError):
             SessionClient(serial_number="0000", timeout=0.5)
+
+
+class TestFindSessions:
+    def test_lists_the_session_with_its_plugins(self, start_session) -> None:  # noqa: ANN001
+        session = start_session(plugins=[Echo()])
+        [info] = find_sessions()
+        assert info.serial_number == "1234"
+        assert info.subject == "s1"
+        assert info.session_dir == session.session_dir
+        assert info.plugins == ("control", Echo.name)
+
+    def test_lists_every_session(self, start_session) -> None:  # noqa: ANN001
+        start_session(serial_number="1234")
+        start_session(subject="s2", serial_number="5678", plugins=[Echo()])
+        found = {info.serial_number: info.plugins for info in find_sessions()}
+        assert found == {"1234": ("control",), "5678": ("control", Echo.name)}
+
+    def test_nothing_running(self) -> None:
+        assert find_sessions() == []
 
 
 class TestControl:

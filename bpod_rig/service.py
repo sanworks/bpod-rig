@@ -25,7 +25,8 @@ class SessionService:
     name
         Name the service is advertised under.
     properties
-        More properties clients can find the session by.
+        More properties clients can find the session by. The names of the plugins are
+        advertised as ``plugins``, comma-separated.
     plugins
         The plugins the protocol declared. Requests are handed to the one they name.
     """
@@ -46,7 +47,11 @@ class SessionService:
             service_name=name,
             service_type=SERVICE_TYPE,
             request_handler=self._handle,
-            properties={**properties, "session_dir": str(session_dir)},
+            properties={
+                **properties,
+                "session_dir": str(session_dir),
+                "plugins": ",".join(self._plugins),
+            },
             uuid=uuid.uuid5(uuid.NAMESPACE_URL, session_dir.resolve().as_uri()),
             remote=False,  # panels run on this machine
         )

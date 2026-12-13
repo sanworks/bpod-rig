@@ -1,14 +1,43 @@
 """Attach to a running session from another process, such as a GUI."""
 
+from dataclasses import dataclass
 from pathlib import Path
 from types import TracebackType
 from typing import Any
 
-from bpod_core.ipc import ServiceClient
+from bpod_core.ipc import LocalServiceAdvertisement, ServiceClient
 from typing_extensions import Self
 
 # Not "bpod": that is bpod-core's Bpod service.
 SERVICE_TYPE = "bpod-rig-session"
+
+
+@dataclass(frozen=True)
+class SessionInfo:
+    """A running session, as advertised."""
+
+    serial_number: str
+    session_dir: Path
+    subject: str
+    protocol: str
+    plugins: tuple[str, ...]
+    """Names of the plugins the session has, such as ``("control", "parameters")``."""
+
+
+def find_sessions() -> list[SessionInfo]:
+    """List the sessions running on this machine, with the plugins each one has."""
+    return [
+        SessionInfo(
+            serial_number=info.properties.get("serial_number") or "",
+            session_dir=Path(info.properties.get("session_dir") or ""),
+            subject=info.properties.get("subject") or "",
+            protocol=info.properties.get("protocol") or "",
+            plugins=tuple(
+                filter(None, (info.properties.get("plugins") or "").split(","))
+            ),
+        )
+        for info in LocalServiceAdvertisement.discover(SERVICE_TYPE)
+    ]
 
 
 class SessionClient:
