@@ -8,6 +8,7 @@ from typing import Protocol
 
 from pydantic import ValidationError
 
+from bpod_rig import defaults
 from bpod_rig.cli.prompts import prompt_for_path, yes_no_prompt
 from bpod_rig.config import system_settings
 from bpod_rig.config.bpod_paths import BpodPaths
@@ -16,7 +17,6 @@ from bpod_rig.defaults import (
     _BPOD_RIG_PYTHON,
     _SYSTEM_PYTHON,
     DEFAULT_BPOD_PATH,
-    SYSTEM_CONFIG_FILE,
 )
 from bpod_rig.examples.copy import copy_examples
 from bpod_rig.log import BpodLogger
@@ -181,7 +181,9 @@ def initialize_bpod_system(  # noqa: PLR0911
         logger.debug("Attempting to read system configuration from disk")
         try:
             # No reason to load this twice if it exists
-            sys_settings = system_settings.load_system_configuration(SYSTEM_CONFIG_FILE)
+            sys_settings = system_settings.load_system_configuration(
+                defaults.SYSTEM_CONFIG_FILE
+            )
             system_paths = sys_settings.paths
             assert isinstance(system_paths, BpodPaths)
             bpod_path = system_paths.base_dir
@@ -189,21 +191,21 @@ def initialize_bpod_system(  # noqa: PLR0911
             # Uh oh, we cannot load the system settings
             logger.warning("Unable to load system configuration from disk: %s", exc)
             reinit = choices.choose_reinitialize_invalid_system_config(
-                SYSTEM_CONFIG_FILE
+                defaults.SYSTEM_CONFIG_FILE
             )
             if reinit is None:
                 return InitResult(
                     state=InitState.ABORTED,
                     message="User aborted reinitialize decision"
                     " for invalid system config.",
-                    config_path=SYSTEM_CONFIG_FILE,
+                    config_path=defaults.SYSTEM_CONFIG_FILE,
                 )
             if not reinit:
                 return InitResult(
                     state=InitState.FAILED,
                     message="System configuration file is invalid and user"
                     " declined reinitialization.",
-                    config_path=SYSTEM_CONFIG_FILE,
+                    config_path=defaults.SYSTEM_CONFIG_FILE,
                 )
 
             # We couldn't read the system config, but the user wants to reinitialize
@@ -245,7 +247,7 @@ def initialize_bpod_system(  # noqa: PLR0911
             state=InitState.SKIPPED,
             message="Bpod is already initialized and valid.",
             bpod_path=bpod_path,
-            config_path=SYSTEM_CONFIG_FILE,
+            config_path=defaults.SYSTEM_CONFIG_FILE,
         )
 
     except Exception as exc:
@@ -389,8 +391,10 @@ def check_system_is_initialized() -> bool:
     bool
         True if system is initialized, False otherwise
     """
-    if SYSTEM_CONFIG_FILE.exists():
-        logger.debug("System configuration file found: %s", SYSTEM_CONFIG_FILE)
+    if defaults.SYSTEM_CONFIG_FILE.exists():
+        logger.debug(
+            "System configuration file found: %s", defaults.SYSTEM_CONFIG_FILE
+        )
         return True
     return False
 

@@ -7,6 +7,7 @@ from typing import TypedDict
 import pytest
 from pydantic_core import ValidationError
 
+from bpod_rig import defaults
 from bpod_rig.config.bpod_paths import BpodPaths
 from bpod_rig.config.system_settings import (
     SystemSettings,
@@ -33,13 +34,13 @@ def temp_config(
     """
     # --- Setup ---
     fake_system_dir = tmp_path
-    monkeypatch.setattr("bpod_rig.config.system_settings.SYSTEM_DIR", fake_system_dir)
+    full_file_path = fake_system_dir.joinpath("config.json")
+    monkeypatch.setattr(defaults, "SYSTEM_CONFIG_FILE", full_file_path)
     # The config dir is now saved based on the location of the venv, monkeypatch so we
     # do not mess with that directory
     bpod_dir = Path(tempfile.mkdtemp())
     sp = BpodPaths.create(base_dir=bpod_dir)
     ss = SystemSettings.create(paths=sp)
-    full_file_path = fake_system_dir.joinpath("config.json")
 
     # Yield the created objects to the test function
     yield TempConfigDict(
@@ -84,8 +85,9 @@ class TestSave:
     ) -> None:
         """Tests that saving errors if the default directory does not exist."""
         monkeypatch.setattr(
-            "bpod_rig.config.system_settings.SYSTEM_DIR",
-            Path("this_file_does_not_exist"),
+            defaults,
+            "SYSTEM_CONFIG_FILE",
+            Path("this_file_does_not_exist") / "config.json",
         )
         with pytest.raises(FileNotFoundError):
             _ = temp_config["system_settings"].save_system_configuration()

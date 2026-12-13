@@ -11,7 +11,6 @@ from bpod_rig.cli.test import app as test_app
 from bpod_rig.config import startup
 from bpod_rig.config.startup import CLIStartupChoiceAdapter, initialize_bpod_system
 from bpod_rig.log import BpodLogger, get_log_config, get_logger
-from config import system_settings, SystemSettings
 
 DEBUG = True
 

@@ -5,12 +5,9 @@ from typing import Annotated
 
 from pydantic import UUID4, Field, PastDate
 
-from bpod_rig import log
+from bpod_rig import defaults, log
 from bpod_rig.config.base import ModelWithMetadata, SettingsMetadata
 from bpod_rig.config.bpod_paths import BpodPaths
-from bpod_rig.defaults import (
-    SYSTEM_DIR,
-)
 
 logger = log.get_logger(__name__)
 
@@ -144,7 +141,7 @@ class SystemSettings(ModelWithMetadata):
         ----------
         save_dir_override : Path, optional
             Optional Path to override the default save directory. If not provided,
-            SYSTEM_DIR will be used.
+            defaults.SYSTEM_CONFIG_FILE.parent will be used.
 
         Returns
         -------
@@ -154,14 +151,15 @@ class SystemSettings(ModelWithMetadata):
         logger.info("Saving system configuration as JSON!")
         self.update_modification_time()
 
-        save_dir = SYSTEM_DIR
-
-        if save_dir_override is not None:
-            save_dir = save_dir_override
+        config_stem = defaults.SYSTEM_CONFIG_FILE.stem
+        save_dir = (
+            save_dir_override
+            if save_dir_override is not None
+            else defaults.SYSTEM_CONFIG_FILE.parent
+        )
 
         logger.debug("Save directory for SystemSettings set to %s: ", save_dir)
-        self.save_model(save_dir, "config")
-        return save_dir.joinpath("config.json")
+        return self.save_model(save_dir, config_stem)
 
 
 def load_system_configuration(config_file_path: Path) -> SystemSettings:
