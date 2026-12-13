@@ -63,13 +63,14 @@ def stop(
     force: Annotated[
         bool,
         typer.Option(
-            "--force", help="Abort the trial in progress instead of letting it finish"
+            "--force", help="Abort the running trial instead of letting it finish"
         ),
     ] = False,
 ) -> None:
-    """Stop a running protocol at the start of its next trial.
+    """Stop a running protocol at its next checkpoint.
 
-    With --force the trial in progress is aborted, and its data is incomplete.
+    The running trial and the one queued behind it finish first.
+    With --force the running trial is aborted, and its data is incomplete.
     """
     if force:
         _send(
