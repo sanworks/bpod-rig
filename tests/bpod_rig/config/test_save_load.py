@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import TypedDict
 
 import pytest
-from pydantic_core import ValidationError
+from pydantic import ValidationError
 
 from bpod_rig import defaults
 from bpod_rig.config.bpod_paths import BpodPaths
