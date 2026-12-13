@@ -46,6 +46,7 @@ def temp_config(
     yield TempConfigDict(
         system_settings=ss,
         full_file_path=full_file_path,
+        bpod_dir=bpod_dir,
     )
     # TODO: we're using two temp file methods here, pick one
     # --- Teardown ---

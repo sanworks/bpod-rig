@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from bpod_rig.config.base import SettingsMetadata
-from bpod_rig.config.bpod_paths import BpodPaths_2
+from bpod_rig.config.bpod_paths import BpodPaths
 from bpod_rig.config.system_settings import SystemSettings
 
 
@@ -58,9 +58,7 @@ class BpodPathsDict(TypedDict):
     protocol_dir: Path
     data_dir: Path
     log_dir: Path
-    bpods_dir: Path
     calibration_dir: Path
-    calibration_files: dict[str, Path]
 
 
 class TestBpodPathsModel:
@@ -74,19 +72,17 @@ class TestBpodPathsModel:
             "protocol_dir": base_dir.joinpath("Protocols"),
             "data_dir": base_dir.joinpath("Data"),
             "log_dir": base_dir.joinpath("Logs"),
-            "bpods_dir": base_dir.joinpath("Bpods"),
             "calibration_dir": base_dir.joinpath("Calibration"),
-            "calibration_files": {},
         }
 
     def test_pass_username(self, paths: BpodPathsDict):
-        sp = BpodPaths_2.create(base_dir=paths["base_dir"], username="valid_username")
+        sp = BpodPaths.create(base_dir=paths["base_dir"], username="valid_username")
         # Does username get forwarded properly to the SettingsMetadata object
         assert sp.metadata.username == "valid_username"
 
         # Does the SettingsMetadata object get properly forwarded
         md = SettingsMetadata()
-        sp2 = BpodPaths_2.create(
+        sp2 = BpodPaths.create(
             base_dir=paths["base_dir"], metadata=md, username="beepbop"
         )
         assert sp2.metadata.username != "beepbop"
@@ -95,41 +91,39 @@ class TestBpodPathsModel:
         """Tests validation for the bpod_id field."""
         # No path, fails validation
         with pytest.raises(TypeError):
-            BpodPaths_2.create()  # type: ignore
+            BpodPaths.create()  # type: ignore
 
         # path is wrong type
         with pytest.raises(TypeError):
-            BpodPaths_2.create(base_dir=1234)  # type: ignore
+            BpodPaths.create(base_dir=1234)  # type: ignore
 
-        bp = BpodPaths_2.create(base_dir=paths["base_dir"])
+        bp = BpodPaths.create(base_dir=paths["base_dir"])
         assert bp.base_dir == paths["base_dir"]
 
     def test_default_factory(self, paths: BpodPathsDict):
         """Tests that the Bpod-specific paths are constructed correctly."""
-        bp = BpodPaths_2.create(base_dir=paths["base_dir"])
+        bp = BpodPaths.create(base_dir=paths["base_dir"])
         assert bp.base_dir == paths["base_dir"]
         assert bp.protocol_dir == paths["protocol_dir"]
         assert bp.data_dir == paths["data_dir"]
         assert bp.log_dir == paths["log_dir"]
-        assert bp.bpods_dir == paths["bpods_dir"]
         assert bp.calibration_dir == paths["calibration_dir"]
-        assert bp.calibration_files == {}
 
 
 class TestSystemSettingsModel:
     @pytest.fixture
-    def paths(self, tmp_path: Path) -> dict[str, BpodPaths_2]:
+    def paths(self, tmp_path: Path) -> dict[str, BpodPaths]:
         """Fixture to provide a common set of path objects for tests."""
         working_dir = tmp_path
         bpod_dir = working_dir.joinpath("Bpod")
-        system_paths = BpodPaths_2.create(base_dir=bpod_dir)
+        system_paths = BpodPaths.create(base_dir=bpod_dir)
         return {"system_paths": system_paths}
 
     def test_not_paths(self):
         with pytest.raises(TypeError):
             SystemSettings.create(paths=12345)  # type: ignore
 
-    def test_default(self, paths: dict[str, BpodPaths_2]):
+    def test_default(self, paths: dict[str, BpodPaths]):
         """Tests that the default system settings are constructed correctly."""
         settings = SystemSettings.create(paths=paths["system_paths"])
 

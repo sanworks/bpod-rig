@@ -9,8 +9,10 @@ from typing import cast
 
 import pytest
 
+from bpod_rig import defaults
 from bpod_rig.config import startup, system_settings
-from bpod_rig.log import BpodLogger, get_log_config
+from bpod_rig.config.bpod_paths import BpodPaths
+from bpod_rig.log import BpodLogger, DynamicFileHandler, get_log_config
 
 
 def get_logger() -> BpodLogger:
@@ -18,6 +20,10 @@ def get_logger() -> BpodLogger:
     dictConfig(logging_config)
     logging.setLoggerClass(BpodLogger)
     logger: BpodLogger = cast("BpodLogger", logging.getLogger(__name__))
+    logger.file_handler = next(
+        (h for h in logger.root.handlers if isinstance(h, DynamicFileHandler)),
+        None,
+    )
     return logger
 
 
@@ -36,10 +42,11 @@ def temp_setup(monkeypatch: pytest.MonkeyPatch) -> Generator[TempSetup, None, No
     temp_path = Path(temp_dir.name)
     bpod_path = temp_path / "Bpod"
     system_path = temp_path / "sanworks"
-    monkeypatch.setattr(startup, "DEFAULT_BPOD_PATH", bpod_path)
-    monkeypatch.setattr(startup, "SYSTEM_CONFIG_DIR", system_path)
+    system_path.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(defaults, "DEFAULT_BPOD_PATH", bpod_path)
+    monkeypatch.setattr(defaults, "SYSTEM_DIR", system_path)
     monkeypatch.setattr(
-        startup, "SYSTEM_CONFIG_FILE", system_path.joinpath("config.json")
+        defaults, "SYSTEM_CONFIG_FILE", system_path.joinpath("config.json")
     )
 
     try:
@@ -50,9 +57,9 @@ def temp_setup(monkeypatch: pytest.MonkeyPatch) -> Generator[TempSetup, None, No
             system_path=system_path,
         )
     finally:
-        logger = get_logger()
-        if logger.file_handler is not None:
-            logger.file_handler.close()  # Windows needs to close before cleanup
+        for handler in logging.getLogger().handlers:
+            if isinstance(handler, DynamicFileHandler):
+                handler.close()  # Windows needs to close before cleanup
         temp_dir.cleanup()
 
 
@@ -74,7 +81,7 @@ class ConfigurableChoiceAdapter(startup.StartupChoiceProtocol):
     reinitialize: bool = True
     copy_defaults: bool = True
 
-    def choose_override_path_first_init(self, default_path: Path) -> Path:
+    def choose_override_path(self, default_path: Path) -> Path | None:
         if self.override_path is not None:
             return self.override_path
         return default_path
@@ -93,7 +100,7 @@ class ConfigurableChoiceAdapter(startup.StartupChoiceProtocol):
 
 class TestCreateDefaultDirectories:
     def test_folder_creation(self, temp_setup: TempSetup):
-        startup.create_default_directories(temp_setup.bpod_path)
+        startup.create_default_directories(BpodPaths.create(temp_setup.bpod_path))
         assert temp_setup.bpod_path.exists()
         assert temp_setup.bpod_path.joinpath("Config").exists()
         assert temp_setup.bpod_path.joinpath("Logs").exists()
@@ -114,8 +121,7 @@ class TestInitializeBpodSystem:
             bpod_path=temp_setup.bpod_path,
             copied_defaults=True,
             details=None,
-            user_config_path=temp_setup.bpod_path.joinpath("Config/config.json"),
-            system_config_path=temp_setup.system_path.joinpath("config.json"),
+            config_path=temp_setup.system_path.joinpath("config.json"),
         )
         assert result == expected_result
         assert temp_setup.bpod_path.joinpath("Config/config.json").exists()
@@ -143,7 +149,7 @@ class TestInitializeBpodSystem:
             logger=get_logger(),
         )
 
-        assert result.state == startup.InitState.INITIALIZED_INVALID
+        assert result.state == startup.InitState.FAILED
 
     def test_choose_override_path_first_init(self, temp_setup: TempSetup):
         # Provide a custom override path for the first initialization
@@ -162,13 +168,9 @@ class TestInitializeBpodSystem:
         invalid_bpod_path = temp_setup.temp_path / "InvalidBpod"
         invalid_bpod_path.mkdir(parents=True, exist_ok=True)
 
-        system_paths = system_settings.BpodDir.create(base_dir=invalid_bpod_path)
+        system_paths = BpodPaths.create(base_dir=invalid_bpod_path)
         temp_setup.system_path.mkdir(parents=True, exist_ok=True)
-        startup._initialize_system_config_dir(
-            choices=ConfigurableChoiceAdapter(),
-            bpod_path=invalid_bpod_path,
-            logger=get_logger(),
-        )
+        startup.create_default_directories(system_paths)
         temp_setup.system_path.joinpath("config.json").write_text(
             system_settings.SystemSettings.create(system_paths).model_dump_json()
         )
@@ -182,7 +184,7 @@ class TestInitializeBpodSystem:
             logger=get_logger(),
         )
 
-        assert result.state == startup.InitState.INITIALIZED_INVALID, result
+        assert result.state == startup.InitState.FAILED, result
 
         result = startup.initialize_bpod_system(
             choices=ConfigurableChoiceAdapter(reinitialize=True),
@@ -232,29 +234,6 @@ class TestInitializeBpodSystem:
         assert result.message == "Bpod is already initialized and valid."
 
 
-def test_create_system_config_dir_if_not_exists(
-    temp_setup: TempSetup, monkeypatch: pytest.MonkeyPatch
-):
-
-    # temp_setup creates a valid system, should identify that
-    assert startup._create_system_config_dir_if_not_exists(get_logger())
-
-    # System config directory is created if it doesn't exist
-    temp_setup.system_path.rmdir()
-    assert startup._create_system_config_dir_if_not_exists(get_logger())
-    assert temp_setup.system_path.exists()
-
-    # Invalid path returns False
-    if temp_setup.system_path.exists():
-        temp_setup.system_path.rmdir()
-    inaccessible_path = Path("/googy_egg/invalid_path_for_testing")
-    monkeypatch.setattr(startup, "SYSTEM_CONFIG_DIR", inaccessible_path)
-    monkeypatch.setattr(
-        startup, "SYSTEM_CONFIG_FILE", inaccessible_path.joinpath("config.json")
-    )
-    assert not startup._create_system_config_dir_if_not_exists(get_logger())
-
-
 def test_create_default_directories_with_invalid_path(temp_setup: TempSetup):
     # Provide an invalid path to create_default_directories
     if os.name == "nt":
@@ -264,11 +243,11 @@ def test_create_default_directories_with_invalid_path(temp_setup: TempSetup):
     else:
         invalid_path = Path("/googy_egg/invalid_path_for_testing")
     with pytest.raises(OSError):  # OSError for Mac, PermissionError for Linux
-        startup.create_default_directories(invalid_path)
+        startup.create_default_directories(BpodPaths.create(invalid_path))
 
     bpod_directory_path = temp_setup.bpod_path
     # Provide a valid path to create_default_directories
-    startup.create_default_directories(bpod_directory_path)
+    startup.create_default_directories(BpodPaths.create(bpod_directory_path))
     assert bpod_directory_path.exists()
     assert bpod_directory_path.joinpath("Config").exists()
     assert bpod_directory_path.joinpath("Logs").exists()
@@ -281,7 +260,7 @@ class TestCheckSystemIsInitialized:
         temp_setup.system_path.mkdir(parents=True, exist_ok=True)
         valid_config_path = temp_setup.system_path.joinpath("config.json")
         system_config = system_settings.SystemSettings.create(
-            system_settings.BpodDir.create(temp_setup.bpod_path)
+            BpodPaths.create(temp_setup.bpod_path)
         )
         valid_config_path.write_text(system_config.model_dump_json())
 
