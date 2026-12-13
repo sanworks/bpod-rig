@@ -29,15 +29,14 @@ def get_logger() -> BpodLogger:
 
 def assert_bpod_dirs_exist(bpod_paths: BpodPaths) -> None:
     assert bpod_paths.base_dir.is_dir()
-    _, subdirs = bpod_paths.get_dirs()
+    subdirs = bpod_paths.get_dirs()
     assert subdirs
-    for subdir in subdirs:
+    for subdir in subdirs.values():
         assert subdir.is_dir(), f"Expected directory to exist: {subdir}"
 
 
 @dataclass
 class TempSetup:
-    temp_dir: tempfile.TemporaryDirectory
     temp_path: Path
     bpod_path: Path
     system_path: Path
@@ -59,7 +58,6 @@ def temp_setup(monkeypatch: pytest.MonkeyPatch) -> Generator[TempSetup, None, No
 
     try:
         yield TempSetup(
-            temp_dir=temp_dir,
             temp_path=temp_path,
             bpod_path=bpod_path,
             system_path=system_path,
@@ -69,6 +67,13 @@ def temp_setup(monkeypatch: pytest.MonkeyPatch) -> Generator[TempSetup, None, No
             if isinstance(handler, DynamicFileHandler):
                 handler.close()  # Windows needs to close before cleanup
         temp_dir.cleanup()
+
+
+@pytest.fixture
+def bpod_paths(temp_setup: TempSetup) -> BpodPaths:
+    paths = BpodPaths.create(temp_setup.bpod_path)
+    startup.create_default_directories(paths)
+    return paths
 
 
 @dataclass
@@ -110,9 +115,7 @@ class ConfigurableChoiceAdapter(startup.StartupChoiceProtocol):
 
 
 class TestCreateDefaultDirectories:
-    def test_folder_creation(self, temp_setup: TempSetup):
-        bpod_paths = BpodPaths.create(temp_setup.bpod_path)
-        startup.create_default_directories(bpod_paths)
+    def test_folder_creation(self, temp_setup: TempSetup, bpod_paths: BpodPaths):
         assert_bpod_dirs_exist(bpod_paths)
 
     def test_invalid_path(self):
@@ -125,6 +128,16 @@ class TestCreateDefaultDirectories:
             invalid_path = Path("/googy_egg/invalid_path_for_testing")
         with pytest.raises(OSError):  # OSError for Mac, PermissionError for Linux
             startup.create_default_directories(BpodPaths.create(invalid_path))
+
+    def test_existing_directories_preserve_data(self, bpod_paths: BpodPaths):
+        sentinel_file = bpod_paths.data_dir / "keep.txt"
+        sentinel_file.write_text("existing data")
+        bpod_paths.log_dir.rmdir()
+
+        startup.create_default_directories(bpod_paths)
+
+        assert_bpod_dirs_exist(bpod_paths)
+        assert sentinel_file.read_text() == "existing data"
 
 
 class TestInitializeBpodSystem:
