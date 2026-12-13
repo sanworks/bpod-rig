@@ -4,6 +4,6 @@ Each plugin lives in its own module. To add one, write the module and export it 
 """
 
 from bpod_rig.plugins.base import Plugin
-from bpod_rig.plugins.control import Control
+from bpod_rig.plugins.control import Control, ControlClient
 
-__all__ = ["Control", "Plugin"]
+__all__ = ["Control", "ControlClient", "Plugin"]

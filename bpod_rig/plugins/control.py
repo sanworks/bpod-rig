@@ -5,6 +5,7 @@ from typing import Any
 
 from bpod_core.bpod import Bpod
 
+from bpod_rig.client import SessionClient
 from bpod_rig.plugins.base import Plugin
 
 
@@ -70,3 +71,29 @@ class Control(Plugin):
         if op == "force_stop" and self._bpod is not None:
             self._bpod.stop_state_machine()
         return {"ok": True}
+
+
+class ControlClient(SessionClient):
+    """Pause, resume and stop a protocol from another process.
+
+    Examples
+    --------
+    ::
+
+        with ControlClient(serial_number="1234") as client:
+            client.pause()
+            client.resume()
+            client.stop()
+    """
+
+    def pause(self) -> None:
+        """Pause the protocol at its next checkpoint."""
+        self.request(Control.name, "pause")
+
+    def resume(self) -> None:
+        """Resume a paused protocol."""
+        self.request(Control.name, "resume")
+
+    def stop(self, *, force: bool = False) -> None:
+        """Stop the protocol. With ``force``, also abort the running trial."""
+        self.request(Control.name, "force_stop" if force else "stop")
