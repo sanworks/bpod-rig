@@ -329,8 +329,7 @@ def create_default_directories(bpod_paths: BpodPaths) -> None:
         logger.debug("Bpod user directory found: %s", base_dir)
 
     # Create subdirectories defined in BpodPaths
-    _, subdirs = bpod_paths.get_dirs()
-    for subdir in subdirs:
+    for subdir in bpod_paths.get_dirs().values():
         if not subdir.exists():
             logger.debug("Creating default subdirectory: %s", subdir)
             subdir.mkdir(parents=True, exist_ok=True)

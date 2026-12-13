@@ -1,12 +1,9 @@
 import pathlib
 import shutil
 
-from bpod_rig import examples, log
+from bpod_rig import defaults, examples, log
 
 logger = log.get_logger(__name__)
-
-
-_IGNORED_NAMES = {"__pycache__", ".gitkeep"}
 
 
 def copy_examples(
@@ -54,7 +51,7 @@ def copy_examples(
             logger.warning("No files to copy from %s", source_file_dir)
             return
         for item in source_items:
-            if item.name in _IGNORED_NAMES:
+            if item.name in defaults.IGNORED_NAMES:
                 continue
             try:
                 logger.debug("Attempting to copy %s to %s...", item, destination)

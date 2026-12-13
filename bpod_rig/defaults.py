@@ -23,6 +23,9 @@ DEFAULT_BPOD_PATH = platformdirs.user_documents_path() / DEFAULT_DIR_NAME
 TIME_FORMAT = "%Y-%m-%d-%H-%M-%S"
 LOGFILE_PREFIX = "bpod"
 
+# Examples
+IGNORED_NAMES = {"__pycache__", ".gitkeep"}
+
 if __name__ == "__main__":
     print(f"System python path: {SYSTEM_PYTHON}")
     print(f"Bpod Rig python path: {BPOD_RIG_PYTHON}")

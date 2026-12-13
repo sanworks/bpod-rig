@@ -136,20 +136,19 @@ class BpodPaths(ModelWithMetadata):
 
     def verify(self) -> bool:
         dir_verified = True
-        _, paths = self.get_dirs()
-        for _path in paths:
+        for _path in self.get_dirs().values():
             if not _path.exists():
                 logger.error("Bpod subdirectory %s does not exist", _path)
                 dir_verified = False
 
         return dir_verified
 
-    def get_dirs(self) -> tuple[list[str], list[Path]]:
-        fields_to_skip = ["metadata", "base_dir"]
-        sp_fields = BpodPaths.model_fields
-        sp_fields = [field for field in sp_fields if field not in fields_to_skip]
+    def get_dirs(self) -> dict[str, Path]:
+        fields_to_skip = {"metadata", "base_dir"}
         sp_as_dict = self.model_dump()
-        paths = [val for field in sp_fields if (val := sp_as_dict[field]) is not None]
-        # Skip None values that are not implemented yet
-
-        return sp_fields, paths
+        return {
+            val.name: val
+            for field in BpodPaths.model_fields
+            if field not in fields_to_skip
+            and isinstance((val := sp_as_dict[field]), Path)
+        }
