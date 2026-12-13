@@ -12,7 +12,3 @@
 - **Current behavior**: Even when `config.json` loaded cleanly and only `system_paths.verify()` failed, `_execute_shared_setup()` constructs a brand-new `system_settings.SystemSettings.create(system_paths)` and overwrites `config.json`.
 - **Impact**: Clobbers previously saved fields (`phone_home_opt_in`, `phone_home_id`, `debug`, `last_update_check`, `metadata.creation_date`, `metadata.username`) as well as any custom subdirectory overrides in `sys_settings.paths`.
 - **Expected behavior**: Preserve the loaded `SystemSettings` instance when reinitializing an invalid directory (updating `paths` only if the user changes the directory, and updating modification time on save).
-
-## 3. Dynamically check subdirectories in `test_startup` (`tests/bpod_rig/config/test_startup.py`)
-
-- Update `TestCreateDefaultDirectories.test_folder_creation` (and related directory creation assertions) to iterate over `BpodPaths.get_dirs()` instead of hardcoding subdirectory names (`Calibration`, `Logs`, `Protocols`, `Data`), so new or renamed Bpod directories are tested automatically.

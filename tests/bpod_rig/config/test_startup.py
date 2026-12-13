@@ -27,6 +27,14 @@ def get_logger() -> BpodLogger:
     return logger
 
 
+def assert_bpod_dirs_exist(bpod_paths: BpodPaths) -> None:
+    assert bpod_paths.base_dir.is_dir()
+    _, subdirs = bpod_paths.get_dirs()
+    assert subdirs
+    for subdir in subdirs:
+        assert subdir.is_dir(), f"Expected directory to exist: {subdir}"
+
+
 @dataclass
 class TempSetup:
     temp_dir: tempfile.TemporaryDirectory
@@ -103,12 +111,20 @@ class ConfigurableChoiceAdapter(startup.StartupChoiceProtocol):
 
 class TestCreateDefaultDirectories:
     def test_folder_creation(self, temp_setup: TempSetup):
-        startup.create_default_directories(BpodPaths.create(temp_setup.bpod_path))
-        assert temp_setup.bpod_path.exists()
-        assert temp_setup.bpod_path.joinpath("Calibration").exists()
-        assert temp_setup.bpod_path.joinpath("Logs").exists()
-        assert temp_setup.bpod_path.joinpath("Protocols").exists()
-        assert temp_setup.bpod_path.joinpath("Data").exists()
+        bpod_paths = BpodPaths.create(temp_setup.bpod_path)
+        startup.create_default_directories(bpod_paths)
+        assert_bpod_dirs_exist(bpod_paths)
+
+    def test_invalid_path(self):
+        # Provide an invalid path to create_default_directories
+        if os.name == "nt":
+            invalid_path = Path(
+                "NULL:/googy_egg/invalid_path_for_testing"
+            )  # Invalid path for Windows
+        else:
+            invalid_path = Path("/googy_egg/invalid_path_for_testing")
+        with pytest.raises(OSError):  # OSError for Mac, PermissionError for Linux
+            startup.create_default_directories(BpodPaths.create(invalid_path))
 
 
 class TestInitializeBpodSystem:
@@ -127,11 +143,8 @@ class TestInitializeBpodSystem:
             config_path=temp_setup.system_path.joinpath("config.json"),
         )
         assert result == expected_result
-        assert temp_setup.bpod_path.joinpath("Protocols").exists()
-        assert temp_setup.bpod_path.joinpath("Data").exists()
-        assert temp_setup.bpod_path.joinpath("Logs").exists()
-        assert temp_setup.bpod_path.joinpath("Calibration").exists()
-        assert temp_setup.system_path.joinpath("config.json").exists()
+        assert_bpod_dirs_exist(BpodPaths.create(temp_setup.bpod_path))
+        assert temp_setup.system_path.joinpath("config.json").is_file()
 
     def test_malformed_system_config_overridden(self, temp_setup: TempSetup):
         # Create a malformed system config file
@@ -206,10 +219,7 @@ class TestInitializeBpodSystem:
         assert result.state == startup.InitState.COMPLETED
         assert result.bpod_path == invalid_bpod_path
         # Check that the required subdirectories have been created
-        assert (invalid_bpod_path / "Logs").exists()
-        assert (invalid_bpod_path / "Protocols").exists()
-        assert (invalid_bpod_path / "Data").exists()
-        assert (invalid_bpod_path / "Calibration").exists()
+        assert_bpod_dirs_exist(system_paths)
 
     def test_log_swap_stream(self, temp_setup: TempSetup):
         # Test that the logger's stream is swapped to the Bpod folder
@@ -298,27 +308,6 @@ class TestInitializeBpodSystem:
         assert result.state == startup.InitState.ABORTED
         assert result.bpod_path == invalid_bpod_path
         assert not invalid_bpod_path.joinpath("Logs").exists()
-
-
-def test_create_default_directories_with_invalid_path(temp_setup: TempSetup):
-    # Provide an invalid path to create_default_directories
-    if os.name == "nt":
-        invalid_path = Path(
-            "NULL:/googy_egg/invalid_path_for_testing"
-        )  # Invalid path for Windows
-    else:
-        invalid_path = Path("/googy_egg/invalid_path_for_testing")
-    with pytest.raises(OSError):  # OSError for Mac, PermissionError for Linux
-        startup.create_default_directories(BpodPaths.create(invalid_path))
-
-    bpod_directory_path = temp_setup.bpod_path
-    # Provide a valid path to create_default_directories
-    startup.create_default_directories(BpodPaths.create(bpod_directory_path))
-    assert bpod_directory_path.exists()
-    assert bpod_directory_path.joinpath("Calibration").exists()
-    assert bpod_directory_path.joinpath("Logs").exists()
-    assert bpod_directory_path.joinpath("Protocols").exists()
-    assert bpod_directory_path.joinpath("Data").exists()
 
 
 class TestCheckSystemIsInitialized:
