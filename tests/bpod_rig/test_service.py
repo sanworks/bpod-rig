@@ -10,11 +10,18 @@ from unittest.mock import Mock
 import pytest
 from bpod_core.bpod import Bpod
 from bpod_core.ipc import RemoteError
+from pydantic import BaseModel, Field
 from typer.testing import CliRunner
 
 import bpod_rig.__main__ as cli
 from bpod_rig.client import SessionClient
-from bpod_rig.plugins import Control, ControlClient, Plugin
+from bpod_rig.plugins import (
+    Control,
+    ControlClient,
+    Parameters,
+    ParametersClient,
+    Plugin,
+)
 from bpod_rig.session import (
     BpodSession,
     SessionConfig,
@@ -24,6 +31,10 @@ from bpod_rig.session import (
 )
 
 NOW = datetime.datetime(2026, 12, 12, 14, 57, 34).astimezone()
+
+
+class Settings(BaseModel):
+    reward_ms: float = Field(default=30, ge=0, le=100)
 
 
 class Echo(Plugin):
@@ -203,6 +214,27 @@ class TestControlClient:
             client.stop(force=True)
         assert session.control.stop_requested
         session.bpod.stop_state_machine.assert_called_once_with()  # pyright: ignore[reportAttributeAccessIssue]
+
+
+class TestParametersClient:
+    def test_edit_while_the_protocol_runs(self, start_session) -> None:  # noqa: ANN001
+        parameters = Parameters(Settings())
+        start_session(plugins=[parameters])
+        with ParametersClient(serial_number="1234", timeout=5) as client:
+            assert client.schema()["properties"]["reward_ms"]["maximum"] == 100
+            assert client.set("reward_ms", 25)["reward_ms"] == 25
+            assert client.values()["reward_ms"] == 25
+        assert parameters.sync().reward_ms == 25
+
+    def test_a_bad_value_comes_back_as_an_error(self, start_session) -> None:  # noqa: ANN001
+        parameters = Parameters(Settings())
+        start_session(plugins=[parameters])
+        with (
+            ParametersClient(serial_number="1234", timeout=5) as client,
+            pytest.raises(RemoteError, match="less than or equal to 100"),
+        ):
+            client.set("reward_ms", 500)
+        assert parameters.sync().reward_ms == 30
 
 
 class TestControlCommands:
