@@ -77,11 +77,14 @@ class ConfigurableChoiceAdapter(startup.StartupChoiceProtocol):
     """
 
     override_path: Path | None = None
-    reinitialize_system_config: bool = True
-    reinitialize: bool = True
-    copy_defaults: bool = True
+    abort_override_path: bool = False
+    reinitialize_system_config: bool | None = True
+    reinitialize: bool | None = True
+    copy_defaults: bool | None = True
 
     def choose_override_path(self, default_path: Path) -> Path | None:
+        if self.abort_override_path:
+            return None
         if self.override_path is not None:
             return self.override_path
         return default_path
@@ -242,6 +245,59 @@ class TestInitializeBpodSystem:
         )
         assert result.state == startup.InitState.SKIPPED
         assert result.message == "Bpod is already initialized and valid."
+
+    def test_abort_override_path(self, temp_setup: TempSetup):
+        result = startup.initialize_bpod_system(
+            choices=ConfigurableChoiceAdapter(abort_override_path=True),
+            logger=get_logger(),
+        )
+
+        assert result.state == startup.InitState.ABORTED
+        assert result.bpod_path is None
+        assert not temp_setup.bpod_path.exists()
+        assert not defaults.SYSTEM_CONFIG_FILE.exists()
+
+    def test_abort_copy_defaults(self, temp_setup: TempSetup):
+        result = startup.initialize_bpod_system(
+            choices=ConfigurableChoiceAdapter(copy_defaults=None),
+            logger=get_logger(),
+        )
+
+        assert result.state == startup.InitState.ABORTED
+        assert result.bpod_path == temp_setup.bpod_path
+        assert not temp_setup.bpod_path.exists()
+        assert not defaults.SYSTEM_CONFIG_FILE.exists()
+
+    def test_abort_reinitialize_invalid_system_config(self, temp_setup: TempSetup):
+        temp_setup.system_path.mkdir(parents=True, exist_ok=True)
+        temp_setup.system_path.joinpath("config.json").write_text("{ malformed json }")
+
+        result = startup.initialize_bpod_system(
+            choices=ConfigurableChoiceAdapter(reinitialize_system_config=None),
+            logger=get_logger(),
+        )
+
+        assert result.state == startup.InitState.ABORTED
+        assert result.config_path == defaults.SYSTEM_CONFIG_FILE
+        assert not temp_setup.bpod_path.exists()
+
+    def test_abort_reinitialize_invalid_dir(self, temp_setup: TempSetup):
+        invalid_bpod_path = temp_setup.temp_path / "InvalidBpod"
+        system_paths = BpodPaths.create(base_dir=invalid_bpod_path)
+        startup.create_default_directories(system_paths)
+        temp_setup.system_path.joinpath("config.json").write_text(
+            system_settings.SystemSettings.create(system_paths).model_dump_json()
+        )
+        invalid_bpod_path.joinpath("Logs").rmdir()
+
+        result = startup.initialize_bpod_system(
+            choices=ConfigurableChoiceAdapter(reinitialize=None),
+            logger=get_logger(),
+        )
+
+        assert result.state == startup.InitState.ABORTED
+        assert result.bpod_path == invalid_bpod_path
+        assert not invalid_bpod_path.joinpath("Logs").exists()
 
 
 def test_create_default_directories_with_invalid_path(temp_setup: TempSetup):
