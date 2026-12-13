@@ -120,7 +120,7 @@ class TestSystemSettingsModel:
         return {"system_paths": system_paths}
 
     def test_not_paths(self):
-        with pytest.raises(TypeError):
+        with pytest.raises(ValidationError):
             SystemSettings.create(paths=12345)  # type: ignore
 
     def test_default(self, paths: dict[str, BpodPaths]):

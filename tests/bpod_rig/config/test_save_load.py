@@ -1,6 +1,3 @@
-import shutil
-import tempfile
-from collections.abc import Generator
 from pathlib import Path
 from typing import TypedDict
 
@@ -24,33 +21,27 @@ class TempConfigDict(TypedDict):
 
 
 @pytest.fixture
-def temp_config(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> Generator[TempConfigDict, None, None]:
+def temp_config(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> TempConfigDict:
     """
     A pytest fixture that sets up a temporary directory structure and
-    configuration objects for testing. It handles cleanup automatically
-    after the test using it has finished.
+    configuration objects for testing.
     """
-    # --- Setup ---
-    fake_system_dir = tmp_path
+    fake_system_dir = tmp_path / "system"
+    fake_system_dir.mkdir()
     full_file_path = fake_system_dir.joinpath("config.json")
     monkeypatch.setattr(defaults, "SYSTEM_CONFIG_FILE", full_file_path)
     # The config dir is now saved based on the location of the venv, monkeypatch so we
     # do not mess with that directory
-    bpod_dir = Path(tempfile.mkdtemp())
+    bpod_dir = tmp_path / "Bpod"
+    bpod_dir.mkdir()
     sp = BpodPaths.create(base_dir=bpod_dir)
     ss = SystemSettings.create(paths=sp)
 
-    # Yield the created objects to the test function
-    yield TempConfigDict(
+    return TempConfigDict(
         system_settings=ss,
         full_file_path=full_file_path,
         bpod_dir=bpod_dir,
     )
-    # TODO: we're using two temp file methods here, pick one
-    # --- Teardown ---
-    shutil.rmtree(bpod_dir, ignore_errors=True)
 
 
 class TestSave:
@@ -134,8 +125,8 @@ class TestLoad:
 
     def test_invalid_schema(self, temp_config: TempConfigDict) -> None:
         """
-        Tests that loading returns None when the JSON does not match the pydantic
-        model schema.
+        Tests that loading raises ValidationError when the JSON does not match
+        the pydantic model schema.
         """
         with pytest.raises(ValidationError):
             _ = load_system_configuration(
