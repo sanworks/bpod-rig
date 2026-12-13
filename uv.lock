@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.10, <3.15"
 resolution-markers = [
     "python_full_version >= '3.11'",
@@ -33,7 +33,7 @@ wheels = [
 
 [[package]]
 name = "bpod-core"
-version = "0.1.0a12"
+version = "0.1.0a16"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cachetools" },
@@ -52,12 +52,13 @@ dependencies = [
     { name = "pyyaml" },
     { name = "pyzmq" },
     { name = "typing-extensions" },
+    { name = "tzdata", marker = "sys_platform == 'win32'" },
     { name = "xxhash" },
     { name = "zeroconf" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/4f/aa/ee9b961c3be7d000fcc4ca94cdd7b9093e5c652e0e2806be3502919971fa/bpod_core-0.1.0a12.tar.gz", hash = "sha256:d4d1d2b91eb0b5ad5c6b04c3ebefaca74cbbb21b754a8ae8130c9fc23afc5ed0", size = 147110, upload-time = "2026-04-30T14:51:48.517Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/14/88/73d109e015ac7b8ec4294d82f782b4b7221416be642f489c4d36fd1a17cc/bpod_core-0.1.0a16.tar.gz", hash = "sha256:869ab54fec1a9f03d325e459799e91f21585922d5409dfad26be721122ad41ac", size = 329923, upload-time = "2026-11-01T18:28:29.761Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c6/ef/0947b07b295b18228369e3d8ebc59900a67eddd1998b3033c00b3e7a23e5/bpod_core-0.1.0a12-py3-none-any.whl", hash = "sha256:9a9d97cf06f820f78c6ff0f7a5fc3113e13cdc4b1e276e3994f7c97999a4c511", size = 68164, upload-time = "2026-04-30T14:51:47.394Z" },
+    { url = "https://files.pythonhosted.org/packages/ab/9e/7a96a377668072979320f9399e4f0471cf66a53d5d24484cf7b5e7880c66/bpod_core-0.1.0a16-py3-none-any.whl", hash = "sha256:70f7c97234181355642d4513b14741d7b608a9958537e754c2ee0f964bed86dd", size = 121289, upload-time = "2026-11-01T18:28:28.079Z" },
 ]
 
 [[package]]
@@ -92,7 +93,7 @@ test = [
 
 [package.metadata]
 requires-dist = [
-    { name = "bpod-core", specifier = "==0.1.0a12" },
+    { name = "bpod-core", specifier = "==0.1.0a16" },
     { name = "platformdirs", specifier = ">=4.5.1" },
     { name = "pydantic", specifier = ">=2.12.0" },
     { name = "pytest", marker = "extra == 'test'", specifier = ">=9.0.2" },
@@ -1190,6 +1191,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/55/e3/70399cb7dd41c10ac53367ae42139cf4b1ca5f36bb3dc6c9d33acdb43655/typing_inspection-0.4.2.tar.gz", hash = "sha256:ba561c48a67c5958007083d386c3295464928b01faa735ab8547c5692e87f464", size = 75949, upload-time = "2025-10-01T02:14:41.687Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/dc/9b/47798a6c91d8bdb567fe2698fe81e0c6b7cb7ef4d13da4114b41d239f65d/typing_inspection-0.4.2-py3-none-any.whl", hash = "sha256:4ed1cacbdc298c220f1bd249ed5287caa16f34d44ef4e9c3d0cbad5b521545e7", size = 14611, upload-time = "2025-10-01T02:14:40.154Z" },
+]
+
+[[package]]
+name = "tzdata"
+version = "2026.6"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/7a/29/6a1391d31cd00ff9e927215a224a880e1e84e826b64ba80a499e51c074d8/tzdata-2026.6.tar.gz", hash = "sha256:85d2cd9c09f81f0bb29db27759fc83af4f1e620efb814f8c5bf8b4cc4feece6d", size = 201017, upload-time = "2026-10-28T09:57:09.137Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0a/66/9a06c2227fedfd4919f0eaaa8b94377d9730882a7e4f95823c9a331ab5e1/tzdata-2026.6-py2.py3-none-any.whl", hash = "sha256:0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec", size = 348210, upload-time = "2026-10-28T09:57:07.276Z" },
 ]
 
 [[package]]
