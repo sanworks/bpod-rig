@@ -52,7 +52,7 @@ class Control(Plugin):
         with self._changed:
             while self._paused and not self._stop_requested:
                 # Wake up now and then: on Windows an untimed wait ignores Ctrl+C.
-                self._changed.wait(0.5)
+                self._changed.wait(0.25)
             return self._stop_requested
 
     def handle(self, op: str, data: Any) -> dict[str, bool]:  # noqa: ANN401, ARG002
