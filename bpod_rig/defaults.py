@@ -13,9 +13,9 @@ DEFAULT_LOG_DIR_NAME = "Logs"
 DEFAULT_CALIBRATION_DIR_NAME = "Calibration"
 
 # Defaults or unchanging paths
-_SYSTEM_PYTHON = Path(sys.base_prefix)
-_BPOD_RIG_PYTHON = Path(sys.prefix)
-SYSTEM_DIR = _BPOD_RIG_PYTHON.parent
+SYSTEM_PYTHON = Path(sys.base_prefix)
+BPOD_RIG_PYTHON = Path(sys.prefix)
+SYSTEM_DIR = BPOD_RIG_PYTHON.parent
 SYSTEM_CONFIG_FILE = SYSTEM_DIR / "config.json"
 DEFAULT_BPOD_PATH = platformdirs.user_documents_path() / DEFAULT_DIR_NAME
 
@@ -24,8 +24,8 @@ TIME_FORMAT = "%Y-%m-%d-%H-%M-%S"
 LOGFILE_PREFIX = "bpod"
 
 if __name__ == "__main__":
-    print(f"System python path: {_SYSTEM_PYTHON}")
-    print(f"Bpod Rig python path: {_BPOD_RIG_PYTHON}")
+    print(f"System python path: {SYSTEM_PYTHON}")
+    print(f"Bpod Rig python path: {BPOD_RIG_PYTHON}")
     print(f"System dir: {SYSTEM_DIR}")
     print(f"System config file: {SYSTEM_CONFIG_FILE}")
     print(f"Default Bpod path: {DEFAULT_BPOD_PATH}")

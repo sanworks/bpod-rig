@@ -12,12 +12,6 @@ from bpod_rig import defaults
 from bpod_rig.cli.prompts import prompt_for_path, yes_no_prompt
 from bpod_rig.config import system_settings
 from bpod_rig.config.bpod_paths import BpodPaths
-from bpod_rig.config.system_settings import SystemSettings
-from bpod_rig.defaults import (
-    _BPOD_RIG_PYTHON,
-    _SYSTEM_PYTHON,
-    DEFAULT_BPOD_PATH,
-)
 from bpod_rig.examples.copy import copy_examples
 from bpod_rig.log import BpodLogger
 
@@ -264,7 +258,7 @@ def _execute_shared_setup(
 ) -> InitResult:
     """Execute the shared setup sequence for fresh installation or reinitialization."""
     # Does the user want to override the paths?
-    chosen_path = choices.choose_override_path(DEFAULT_BPOD_PATH)
+    chosen_path = choices.choose_override_path(defaults.DEFAULT_BPOD_PATH)
     if chosen_path is None:
         return InitResult(
             state=InitState.ABORTED,
@@ -298,7 +292,7 @@ def _execute_shared_setup(
     logger.swap_stream(system_paths.log_dir)
 
     # Save the system configuration to disk
-    initial_system_config = SystemSettings.create(system_paths)
+    initial_system_config = system_settings.SystemSettings.create(system_paths)
     config_path = initial_system_config.save_system_configuration()
 
     return InitResult(
@@ -308,21 +302,6 @@ def _execute_shared_setup(
         copied_defaults=copied_defaults,
         config_path=config_path,
     )
-
-
-def _initialize_system_config_dir(
-    choices: StartupChoiceProtocol, bpod_path: Path, *, override: bool = True
-) -> bool:
-    """Fill the directory with default files and folders, if the user chooses to."""
-    system_paths = BpodPaths.create(base_dir=bpod_path)
-    create_default_directories(system_paths)
-    copy_default = choices.choose_copy_defaults(bpod_path)
-    if copy_default:
-        logger.info("Chose to copy default files to %s", bpod_path)
-        copy_default_files(system_paths, override=override)
-        return True
-    logger.info("Chose not to copy default files to %s", bpod_path)
-    return False
 
 
 def create_default_directories(bpod_paths: BpodPaths) -> None:
@@ -392,9 +371,7 @@ def check_system_is_initialized() -> bool:
         True if system is initialized, False otherwise
     """
     if defaults.SYSTEM_CONFIG_FILE.exists():
-        logger.debug(
-            "System configuration file found: %s", defaults.SYSTEM_CONFIG_FILE
-        )
+        logger.debug("System configuration file found: %s", defaults.SYSTEM_CONFIG_FILE)
         return True
     return False
 
@@ -410,11 +387,11 @@ def check_supported_environment() -> bool:
     bool
         True if bpod-rig is running inside a virtual environment, False otherwise
     """
-    if _SYSTEM_PYTHON == _BPOD_RIG_PYTHON:
+    if defaults.SYSTEM_PYTHON == defaults.BPOD_RIG_PYTHON:
         logger.debug(
             "bpod-rig interpreter: %s \nsystem interpreter: %s \n",
-            _BPOD_RIG_PYTHON,
-            _SYSTEM_PYTHON,
+            defaults.BPOD_RIG_PYTHON,
+            defaults.SYSTEM_PYTHON,
         )
         return False
     return True
