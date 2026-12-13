@@ -13,8 +13,8 @@ from bpod_core.ipc import RemoteError
 from typer.testing import CliRunner
 
 import bpod_rig.__main__ as cli
-from bpod_rig.plugins import Control, Plugin
-from bpod_rig.service import SessionClient
+from bpod_rig.client import SessionClient
+from bpod_rig.plugins import Control, ControlClient, Plugin
 from bpod_rig.session import (
     BpodSession,
     SessionConfig,
@@ -178,6 +178,30 @@ class TestControl:
     def test_session_attaches_its_bpod(self, start_session) -> None:  # noqa: ANN001
         session = start_session()
         session.control.handle("force_stop", None)
+        session.bpod.stop_state_machine.assert_called_once_with()  # pyright: ignore[reportAttributeAccessIssue]
+
+
+class TestControlClient:
+    def test_pause_and_resume(self, start_session) -> None:  # noqa: ANN001
+        session = start_session()
+        with ControlClient(serial_number="1234") as client:
+            client.pause()
+            assert session.control._paused
+            client.resume()
+            assert not session.control._paused
+
+    def test_stop(self, start_session) -> None:  # noqa: ANN001
+        session = start_session()
+        with ControlClient(serial_number="1234") as client:
+            client.stop()
+        assert session.control.stop_requested
+        session.bpod.stop_state_machine.assert_not_called()  # pyright: ignore[reportAttributeAccessIssue]
+
+    def test_force_stop(self, start_session) -> None:  # noqa: ANN001
+        session = start_session()
+        with ControlClient(serial_number="1234") as client:
+            client.stop(force=True)
+        assert session.control.stop_requested
         session.bpod.stop_state_machine.assert_called_once_with()  # pyright: ignore[reportAttributeAccessIssue]
 
 
