@@ -5,7 +5,8 @@ from rich import print  # noqa: A004
 
 from bpod_rig.config import get_settings
 from bpod_rig.log import BpodLogger, get_logger
-from bpod_rig.protocols.runner import resolve_protocol, run_protocol
+from bpod_rig.protocols.manager import resolve_protocol
+from bpod_rig.protocols.runner import run_protocol
 from bpod_rig.session import (
     SessionConfig,
     SessionError,
@@ -39,9 +40,7 @@ def run(
     protocol file.
     """
     try:
-        protocol_path = resolve_protocol(
-            protocol, lambda: get_settings().paths.protocol_dir
-        )
+        protocol_path = resolve_protocol(protocol, get_settings().paths.protocol_dir)
     except (FileNotFoundError, ValueError) as e:
         # expected user error: no traceback needed
         logger.error("Could not resolve protocol '%s': %s", protocol, e)  # noqa: TRY400

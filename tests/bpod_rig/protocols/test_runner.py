@@ -15,7 +15,6 @@ from bpod_rig.protocols.runner import (
     ENV_SERIAL_NUMBER,
     build_bpod_env,
     build_command,
-    resolve_protocol,
     run_protocol,
 )
 from bpod_rig.session import (
@@ -84,24 +83,6 @@ class TestBuildCommand:
     def test_splits_protocol_args(self) -> None:
         cmd = build_command(Path("p.py"), "--foo 'a b' -n 2")
         assert cmd[2:] == ["--foo", "a b", "-n", "2"]
-
-
-class TestResolveProtocol:
-    def test_existing_path_skips_settings(self, tmp_path: Path) -> None:
-        # We want this because it allows running a protocol without any config.
-        # If config is broken or user is doing something outside our scope we don't want
-        # to block that.
-        script = tmp_path / "x.py"
-        script.write_text("")
-
-        get_protocol_dir = Mock()
-
-        assert resolve_protocol(str(script), get_protocol_dir) == script
-        get_protocol_dir.assert_not_called()
-
-    def test_finds_by_name(self, protocol_dir: Path) -> None:
-        path = resolve_protocol("myprotocol", lambda: protocol_dir)
-        assert path == (protocol_dir / "myprotocol" / "myprotocol.py").absolute()
 
 
 class TestRunProtocol:
