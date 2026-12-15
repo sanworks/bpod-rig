@@ -4,7 +4,7 @@ from typing import TypedDict
 import pytest
 from pydantic import ValidationError
 
-from bpod_rig import defaults
+from bpod_rig import config, defaults
 from bpod_rig.config.bpod_paths import BpodPaths
 from bpod_rig.config.system_settings import (
     SystemSettings,
@@ -92,6 +92,17 @@ class TestSave:
                 save_dir_override=invalid_dir
             )
 
+    def test_save_updates_modification_time(self, temp_config: TempConfigDict) -> None:
+        """Tests that saving updates modified_datetime on settings and paths."""
+        settings = temp_config["system_settings"]
+        assert settings.metadata.modified_datetime is None
+        assert settings.paths.metadata.modified_datetime is None
+
+        _ = settings.save_system_configuration()
+
+        assert settings.metadata.modified_datetime is not None
+        assert settings.paths.metadata.modified_datetime is not None
+
 
 @pytest.fixture
 def write_config(temp_config: TempConfigDict):
@@ -132,3 +143,25 @@ class TestLoad:
             _ = load_system_configuration(
                 temp_config["full_file_path"].with_stem("config_bad_schema")
             )
+
+    def test_missing_file(self, temp_config: TempConfigDict) -> None:
+        """Tests that loading errors when the configuration file does not exist."""
+        with pytest.raises(FileNotFoundError):
+            _ = load_system_configuration(
+                temp_config["full_file_path"].with_stem("nonexistent")
+            )
+
+
+class TestGetSettings:
+    def test_get_settings_loads_config(self, temp_config: TempConfigDict) -> None:
+        """Tests that get_settings loads from defaults.SYSTEM_CONFIG_FILE."""
+        _ = temp_config["system_settings"].save_system_configuration()
+
+        loaded = config.get_settings()
+
+        assert loaded == temp_config["system_settings"]
+
+    def test_get_settings_missing_file(self, temp_config: TempConfigDict) -> None:
+        """Tests that get_settings raises FileNotFoundError when file is missing."""
+        with pytest.raises(FileNotFoundError):
+            _ = config.get_settings()
