@@ -194,14 +194,12 @@ class PendingMeasurementsManager:
             test_set = self.build_test_set()
         valve_names = list(test_set.keys())
         logger.debug("Building test set for %s", valve_names)
-        pending_valves = [valve for valve in self.valves if valve.is_pending]
-        n_pending = len(pending_valves)
-        if n_pending == 0:
+        if len(valve_names) == 0:
             raise AssertionError("No pending valves found.")
         for x, valve_name in enumerate(valve_names):
             pending_valve = self.get_valve(valve_name)
             duration = test_set[valve_name]
-            if x < n_pending - 1:
+            if x < len(valve_names) - 1:
                 next_valve = self.get_valve(valve_names[x + 1])
             else:
                 next_valve = self.pulse_set_pause
