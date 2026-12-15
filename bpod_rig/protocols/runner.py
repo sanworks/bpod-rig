@@ -24,16 +24,19 @@ def build_bpod_env(
 ) -> dict[str, str]:
     """Build the environment for a protocol process.
 
+    Environment variables are used as parameters to set the Bpod object
+    and the session structure.
+
     Parameters
     ----------
     port
-        Serial port of the Bpod, exported as ``BPOD_OVERRIDE_PORT``.
+        Serial port of the Bpod.
     serial_number
-        Serial number of the Bpod, exported as ``BPOD_OVERRIDE_SERIAL_NUMBER``.
+        Serial number of the Bpod.
     base_env
         Environment to extend. Defaults to the current process' environment.
     session_dir
-        Session folder, exported as ``BPOD_RIG_SESSION_DIR``.
+        Session folder.
 
     Returns
     -------
@@ -73,11 +76,11 @@ def run_protocol(
     protocol_path
         Path to the protocol file.
     port
-        Serial port of the Bpod, exported as ``BPOD_OVERRIDE_PORT``.
+        Serial port of the Bpod.
     serial_number
-        Serial number of the Bpod, exported as ``BPOD_OVERRIDE_SERIAL_NUMBER``.
+        Serial number of the Bpod.
     session_dir
-        Session folder, exported as ``BPOD_RIG_SESSION_DIR``.
+        Session folder.
     protocol_args
         Additional arguments to pass to the protocol script. Will be split into a list
         using :func:`shlex.split`.
