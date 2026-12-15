@@ -141,6 +141,28 @@ class TestCreateDefaultDirectories:
 
 
 class TestInitializeBpodSystem:
+    def test_unsupported_environment(
+        self, temp_setup: TempSetup, monkeypatch: pytest.MonkeyPatch
+    ):
+        same_python = Path("/usr/bin/python")
+        monkeypatch.setattr(defaults, "SYSTEM_PYTHON", same_python)
+        monkeypatch.setattr(defaults, "BPOD_RIG_PYTHON", same_python)
+
+        result = startup.initialize_bpod_system(
+            choices=ConfigurableChoiceAdapter(),
+            logger=get_logger(),
+        )
+
+        assert result.state == startup.InitState.FAILED
+        message = (
+            "".join(result.message)
+            if isinstance(result.message, list)
+            else result.message
+        )
+        assert "virtual environment" in message
+        assert not temp_setup.bpod_path.exists()
+        assert not defaults.SYSTEM_CONFIG_FILE.exists()
+
     def test_happy_path(self, temp_setup: TempSetup):
         result = startup.initialize_bpod_system(
             choices=ConfigurableChoiceAdapter(),
@@ -360,3 +382,18 @@ class TestCheckSystemIsInitialized:
         # check_system_is_initialized() only checks file existence;
         # JSON/schema validation occurs inside initialize_bpod_system().
         assert startup.check_system_is_initialized()
+
+
+class TestCheckSupportedEnvironment:
+    def test_supported_in_venv(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setattr(defaults, "SYSTEM_PYTHON", Path("/usr/bin/python"))
+        monkeypatch.setattr(defaults, "BPOD_RIG_PYTHON", Path("/opt/venv"))
+
+        assert startup.check_supported_environment() is True
+
+    def test_unsupported_system_python(self, monkeypatch: pytest.MonkeyPatch):
+        same_python = Path("/usr/bin/python")
+        monkeypatch.setattr(defaults, "SYSTEM_PYTHON", same_python)
+        monkeypatch.setattr(defaults, "BPOD_RIG_PYTHON", same_python)
+
+        assert startup.check_supported_environment() is False
