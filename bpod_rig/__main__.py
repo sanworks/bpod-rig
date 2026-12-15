@@ -5,6 +5,7 @@ from logging.config import dictConfig
 from typing import Annotated
 
 import typer
+from rich import print  # NOQA: A004
 
 from bpod_rig.cli.protocols import app as protocols_app
 from bpod_rig.cli.test import app as test_app
@@ -71,7 +72,7 @@ def run(
 
 
 def main() -> None:
-    init()
+    app()
 
 
 if __name__ == "__main__":
