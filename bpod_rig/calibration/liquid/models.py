@@ -1,6 +1,6 @@
 """Data models for liquid calibration."""
 
-import datetime
+import datetime as dt
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, field_serializer
@@ -23,7 +23,7 @@ class ValveData(BaseModel):
         " Prefix is used to assign controlling hardware"
         " (e.g., 'PA' for Port Array, 'Valve' for State Machine).",
     )
-    lastdatemodified: datetime.datetime | str = Field(
+    lastdatemodified: dt.datetime | str = Field(
         serialization_alias="LastDateModified",
         validation_alias="LastDateModified",
         default="",
@@ -89,7 +89,7 @@ class ValveData(BaseModel):
         self.amounts.append(amount)
         self.durations.append(duration)
         logger.debug("Added measurement: amount = %s, duration = %s", amount, duration)
-        self.lastdatemodified = datetime.datetime.now()
+        self.lastdatemodified = dt.datetime.now()
         self._update_coeffs()
 
     def remove_measurement(self, value: float, method: str = "index") -> None:
@@ -131,7 +131,7 @@ class ValveData(BaseModel):
                 raise IndexError("Index out of range for amounts and durations lists.")
         else:
             raise ValueError(f"Unknown method for removing measurement: {method}")
-        self.lastdatemodified = datetime.datetime.now()
+        self.lastdatemodified = dt.datetime.now()
         self._update_coeffs()
 
     def _update_coeffs(self) -> None:
@@ -145,15 +145,15 @@ class ValveData(BaseModel):
         self.coeffs = np.polyfit(self.amounts, self.durations, order).tolist()
 
     @field_serializer("lastdatemodified")
-    def serialize_datetime(self, dt: datetime.datetime) -> str:
+    def serialize_datetime(self, dt: dt.datetime) -> str:
         if isinstance(dt, str):  # if uncalibrated it is an empty string
             return dt
         return dt.isoformat(timespec="seconds")
 
 
 class ValveManagerMetaData(BaseModel):
-    modification_datetime: datetime.datetime = Field(
-        default_factory=datetime.datetime.now,
+    modification_datetime: dt.datetime = Field(
+        default_factory=dt.datetime.now,
         description="Time of when the valve data was last saved to json file.",
     )
 
@@ -169,7 +169,7 @@ class ValveManagerMetaData(BaseModel):
     )
 
     @field_serializer("modification_datetime")
-    def serialize_datetime(self, modification_datetime: datetime.datetime) -> str:
+    def serialize_datetime(self, modification_datetime: dt.datetime) -> str:
         return modification_datetime.isoformat(timespec="seconds")
 
 
@@ -249,5 +249,5 @@ class ValveDataManager(BaseModel):
                     machineid,
                 )
             self.metadata.COM = machineid
-        self.metadata.modification_datetime = datetime.datetime.now()
+        self.metadata.modification_datetime = dt.datetime.now()
         return self.model_dump_json(indent=2)

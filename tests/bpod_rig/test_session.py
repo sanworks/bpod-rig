@@ -1,6 +1,6 @@
 """Tests for creating and loading session folders."""
 
-import datetime
+import datetime as dt
 import json
 from pathlib import Path
 from unittest.mock import Mock
@@ -23,7 +23,7 @@ from bpod_rig.session import (
     validate_subject,
 )
 
-NOW = datetime.datetime(2026, 12, 12, 14, 57, 34).astimezone()
+NOW = dt.datetime(2026, 12, 12, 14, 57, 34).astimezone()
 
 
 @pytest.fixture
