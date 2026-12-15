@@ -72,7 +72,7 @@ class BpodManager:
             else:
                 raise ValueError(f"Bpod {serial} not found!")
         elif index is not None:
-            if 0 > index > len(serials):
+            if not 0 <= index < len(serials):
                 raise IndexError(f"Index {index} out of range!")
             self.logger.info("Bpod with index %d found!", index)
             self.current_bpod = self._all_local_bpods[serials[index]]  # type: ignore

@@ -115,13 +115,14 @@ class TestBpodManager:
             self.bpm.select_bpod(serial="bad_serial")
             assert "not found" in caplog.messages
 
-        with pytest.raises(IndexError):
+        with pytest.raises(IndexError, match="out of range"):
             self.bpm.select_bpod(index=99)
-            assert "out of range" in caplog.messages
 
-        with pytest.raises(IndexError):
+        with pytest.raises(IndexError, match="out of range"):
+            self.bpm.select_bpod(index=-1)
+
+        with pytest.raises(IndexError, match="out of range"):
             self.bpm.select_bpod(index=-99)
-            assert "out of range" in caplog.messages
 
     def test_format_no_bpods(self) -> None:
         string_rep = str(self.bpm)
