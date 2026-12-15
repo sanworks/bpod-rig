@@ -76,6 +76,18 @@ def bpod_paths(temp_setup: TempSetup) -> BpodPaths:
     return paths
 
 
+@pytest.fixture
+def invalid_bpod_paths(temp_setup: TempSetup) -> BpodPaths:
+    invalid_bpod_path = temp_setup.temp_path / "InvalidBpod"
+    system_paths = BpodPaths.create(base_dir=invalid_bpod_path)
+    startup.create_default_directories(system_paths)
+    defaults.SYSTEM_CONFIG_FILE.write_text(
+        system_settings.SystemSettings.create(system_paths).model_dump_json()
+    )
+    system_paths.log_dir.rmdir()
+    return system_paths
+
+
 @dataclass
 class ConfigurableChoiceAdapter(startup.StartupChoiceProtocol):
     """Adapter to provide configurable choices for testing purposes.
@@ -181,29 +193,43 @@ class TestInitializeBpodSystem:
         assert_bpod_dirs_exist(BpodPaths.create(temp_setup.bpod_path))
         assert temp_setup.system_path.joinpath("config.json").is_file()
 
-    def test_malformed_system_config_overridden(self, temp_setup: TempSetup):
-        # Create a malformed system config file
-        temp_setup.system_path.mkdir(parents=True, exist_ok=True)
-        malformed_config_path = temp_setup.system_path.joinpath("config.json")
-        malformed_config_path.write_text("{ malformed json }")
+    @pytest.mark.parametrize(
+        "bad_content",
+        [
+            pytest.param("{ malformed json }", id="malformed_json"),
+            pytest.param("{}", id="invalid_schema"),
+        ],
+    )
+    def test_invalid_system_config_reinitialized(
+        self, temp_setup: TempSetup, bad_content: str
+    ):
+        defaults.SYSTEM_CONFIG_FILE.write_text(bad_content)
         result = startup.initialize_bpod_system(
             choices=ConfigurableChoiceAdapter(),
             logger=get_logger(),
         )
 
         assert result.state == startup.InitState.COMPLETED
+        assert result.bpod_path == temp_setup.bpod_path
 
-    def test_malformed_system_config_not_overridden(self, temp_setup: TempSetup):
-        # Create a malformed system config file
-        temp_setup.system_path.mkdir(parents=True, exist_ok=True)
-        malformed_config_path = temp_setup.system_path.joinpath("config.json")
-        malformed_config_path.write_text("{ malformed json }")
+    @pytest.mark.parametrize(
+        "bad_content",
+        [
+            pytest.param("{ malformed json }", id="malformed_json"),
+            pytest.param("{}", id="invalid_schema"),
+        ],
+    )
+    def test_invalid_system_config_declined(
+        self, temp_setup: TempSetup, bad_content: str
+    ):
+        defaults.SYSTEM_CONFIG_FILE.write_text(bad_content)
         result = startup.initialize_bpod_system(
             choices=ConfigurableChoiceAdapter(reinitialize_system_config=False),
             logger=get_logger(),
         )
 
         assert result.state == startup.InitState.FAILED
+        assert result.config_path == defaults.SYSTEM_CONFIG_FILE
 
     def test_choose_override_path_first_init(self, temp_setup: TempSetup):
         # Provide a custom override path for the first initialization
@@ -223,22 +249,10 @@ class TestInitializeBpodSystem:
             "See TODO.md #1: invalid-dir reinit currently resets to DEFAULT_BPOD_PATH"
         ),
     )
-    def test_choose_reinitialize_invalid_dir(self, temp_setup: TempSetup):
-        # Create an invalid Bpod directory (e.g., missing required subdirectories)
-        invalid_bpod_path = temp_setup.temp_path / "InvalidBpod"
-        invalid_bpod_path.mkdir(parents=True, exist_ok=True)
-
-        system_paths = BpodPaths.create(base_dir=invalid_bpod_path)
-        temp_setup.system_path.mkdir(parents=True, exist_ok=True)
-        startup.create_default_directories(system_paths)
-        temp_setup.system_path.joinpath("config.json").write_text(
-            system_settings.SystemSettings.create(system_paths).model_dump_json()
-        )
-        invalid_bpod_path.joinpath("Logs").rmdir()
+    def test_choose_reinitialize_invalid_dir(self, invalid_bpod_paths: BpodPaths):
         assert startup.check_system_is_initialized()
-        assert not system_paths.verify()
+        assert not invalid_bpod_paths.verify()
 
-        # The actual test
         result = startup.initialize_bpod_system(
             choices=ConfigurableChoiceAdapter(reinitialize=False),
             logger=get_logger(),
@@ -252,9 +266,8 @@ class TestInitializeBpodSystem:
         )
 
         assert result.state == startup.InitState.COMPLETED
-        assert result.bpod_path == invalid_bpod_path
-        # Check that the required subdirectories have been created
-        assert_bpod_dirs_exist(system_paths)
+        assert result.bpod_path == invalid_bpod_paths.base_dir
+        assert_bpod_dirs_exist(invalid_bpod_paths)
 
     def test_log_swap_stream(self, temp_setup: TempSetup):
         # Test that the logger's stream is swapped to the Bpod folder
@@ -284,12 +297,46 @@ class TestInitializeBpodSystem:
         assert result.state == startup.InitState.COMPLETED
 
         # Test skip result
+        skip_logger = get_logger()
+        result = startup.initialize_bpod_system(
+            choices=ConfigurableChoiceAdapter(),
+            logger=skip_logger,
+        )
+        assert result.state == startup.InitState.SKIPPED
+        assert result.message == "Bpod is already initialized and valid."
+        assert result.bpod_path == temp_setup.bpod_path
+        assert result.config_path == defaults.SYSTEM_CONFIG_FILE
+        assert skip_logger.file_handler is not None
+        assert skip_logger.file_handler.log_dir == temp_setup.bpod_path / "Logs"
+
+    def test_skip_copy_defaults(self, temp_setup: TempSetup):
+        result = startup.initialize_bpod_system(
+            choices=ConfigurableChoiceAdapter(copy_defaults=False),
+            logger=get_logger(),
+        )
+
+        assert result.state == startup.InitState.COMPLETED
+        assert result.copied_defaults is False
+        paths = BpodPaths.create(temp_setup.bpod_path)
+        assert_bpod_dirs_exist(paths)
+        assert list(paths.calibration_dir.iterdir()) == []
+        assert list(paths.protocol_dir.iterdir()) == []
+
+    def test_unexpected_exception(
+        self, temp_setup: TempSetup, monkeypatch: pytest.MonkeyPatch
+    ):
+        def raise_error(_bpod_paths: BpodPaths) -> None:
+            raise RuntimeError("boom")
+
+        monkeypatch.setattr(startup, "create_default_directories", raise_error)
+
         result = startup.initialize_bpod_system(
             choices=ConfigurableChoiceAdapter(),
             logger=get_logger(),
         )
-        assert result.state == startup.InitState.SKIPPED
-        assert result.message == "Bpod is already initialized and valid."
+
+        assert result.state == startup.InitState.FAILED
+        assert result.message == "Unexpected error occurred: boom"
 
     def test_abort_override_path(self, temp_setup: TempSetup):
         result = startup.initialize_bpod_system(
@@ -326,23 +373,15 @@ class TestInitializeBpodSystem:
         assert result.config_path == defaults.SYSTEM_CONFIG_FILE
         assert not temp_setup.bpod_path.exists()
 
-    def test_abort_reinitialize_invalid_dir(self, temp_setup: TempSetup):
-        invalid_bpod_path = temp_setup.temp_path / "InvalidBpod"
-        system_paths = BpodPaths.create(base_dir=invalid_bpod_path)
-        startup.create_default_directories(system_paths)
-        temp_setup.system_path.joinpath("config.json").write_text(
-            system_settings.SystemSettings.create(system_paths).model_dump_json()
-        )
-        invalid_bpod_path.joinpath("Logs").rmdir()
-
+    def test_abort_reinitialize_invalid_dir(self, invalid_bpod_paths: BpodPaths):
         result = startup.initialize_bpod_system(
             choices=ConfigurableChoiceAdapter(reinitialize=None),
             logger=get_logger(),
         )
 
         assert result.state == startup.InitState.ABORTED
-        assert result.bpod_path == invalid_bpod_path
-        assert not invalid_bpod_path.joinpath("Logs").exists()
+        assert result.bpod_path == invalid_bpod_paths.base_dir
+        assert not invalid_bpod_paths.log_dir.exists()
 
 
 class TestCheckSystemIsInitialized:
