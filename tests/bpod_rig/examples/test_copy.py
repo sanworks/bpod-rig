@@ -1,4 +1,3 @@
-import filecmp
 import pathlib
 
 import pytest
@@ -7,6 +6,7 @@ from bpod_rig import defaults, examples
 from bpod_rig.config import startup
 from bpod_rig.config.bpod_paths import BpodPaths
 from bpod_rig.examples import copy
+from bpod_rig.IO.utils import dirs_match
 
 
 @pytest.fixture
@@ -53,7 +53,7 @@ class TestCopyDefaultFiles:
 
         source_dir = pathlib.Path(examples.__path__[0]) / example_name
         dest_dir = _get_example_dest_dir(bpod_paths, example_name)
-        assert _dirs_match(source_dir, dest_dir)
+        assert dirs_match(source_dir, dest_dir)
 
     @pytest.mark.parametrize("example_name", examples.__all__)
     def test_override_false_preserves_existing_files(
@@ -82,7 +82,7 @@ class TestCopyDefaultFiles:
 
         startup.copy_default_files(bpod_paths, override=True)
 
-        assert _dirs_match(source_dir, dest_dir)
+        assert dirs_match(source_dir, dest_dir)
 
     @pytest.mark.parametrize("example_name", examples.__all__)
     def test_override_mixed_overwrites_defaults_and_preserves_custom_files(
@@ -102,7 +102,48 @@ class TestCopyDefaultFiles:
         startup.copy_default_files(bpod_paths, override=True)
 
         assert custom_file.read_text() == "user content"
-        assert _dirs_match(source_dir, dest_dir, allowed_extra={"custom_user_file.txt"})
+        assert dirs_match(source_dir, dest_dir, allowed_extra={"custom_user_file.txt"})
+
+    @pytest.mark.parametrize("example_name", examples.__all__)
+    def test_debug_check_passes_on_valid_copy(
+        self,
+        example_name: str,
+        tmp_path: pathlib.Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr(copy, "DEBUG", True)
+        dest_dir = tmp_path / example_name
+        dest_dir.mkdir()
+
+        copy.copy_examples(example_name, dest_dir)
+
+        custom_file = dest_dir / "custom_user_file.txt"
+        custom_file.write_text("keep")
+        copy.copy_examples(example_name, dest_dir, override_contents=True)
+        assert custom_file.read_text() == "keep"
+
+    def test_debug_check_raises_on_mismatch(
+        self, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        example_name = examples.__all__[0]
+        dest_dir = tmp_path / example_name
+        dest_dir.mkdir()
+        monkeypatch.setattr(copy, "DEBUG", True)
+        monkeypatch.setattr(copy, "dirs_match", lambda *_a, **_kw: False)
+
+        with pytest.raises(RuntimeError, match="did not match"):
+            copy.copy_examples(example_name, dest_dir)
+
+    def test_debug_check_skipped_when_debug_false(
+        self, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        example_name = examples.__all__[0]
+        dest_dir = tmp_path / example_name
+        dest_dir.mkdir()
+        monkeypatch.setattr(copy, "DEBUG", False)
+        monkeypatch.setattr(copy, "dirs_match", lambda *_a, **_kw: False)
+
+        copy.copy_examples(example_name, dest_dir)
 
 
 def get_relative_paths(root: pathlib.Path) -> set[pathlib.Path]:
@@ -113,36 +154,6 @@ def get_relative_paths(root: pathlib.Path) -> set[pathlib.Path]:
         and item.suffix != ".pyc"
         and item.name not in defaults.IGNORED_NAMES
     }
-
-
-def _dirs_match(
-    expected_dir: pathlib.Path,
-    actual_dir: pathlib.Path,
-    *,
-    allowed_extra: set[str] | None = None,
-) -> bool:
-    dcmp = filecmp.dircmp(
-        expected_dir,
-        actual_dir,
-        ignore=list(defaults.IGNORED_NAMES),
-    )
-    if (
-        dcmp.left_only
-        or set(dcmp.right_only) != (allowed_extra or set())
-        or dcmp.funny_files
-    ):
-        return False
-
-    _, mismatch, errors = filecmp.cmpfiles(
-        dcmp.left, dcmp.right, dcmp.common_files, shallow=False
-    )
-    if mismatch or errors:
-        return False
-
-    return all(
-        _dirs_match(pathlib.Path(sub.left), pathlib.Path(sub.right))
-        for sub in dcmp.subdirs.values()
-    )
 
 
 def _get_example_dest_dir(bpod_paths: BpodPaths, example_name: str) -> pathlib.Path:

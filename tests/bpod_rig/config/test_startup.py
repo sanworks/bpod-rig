@@ -207,6 +207,44 @@ class TestCreateDefaultDirectories:
             f"Subdirectory already exists: {bpod_paths.data_dir}",
         )
 
+    def test_debug_check_passes(
+        self, temp_setup: TempSetup, monkeypatch: pytest.MonkeyPatch
+    ):
+        monkeypatch.setattr(startup, "DEBUG", True)
+        bpod_paths = BpodPaths.create(temp_setup.bpod_path)
+
+        startup.create_default_directories(bpod_paths)
+
+        assert_bpod_dirs_exist(bpod_paths)
+
+    def test_debug_check_raises_when_verify_fails(
+        self,
+        temp_setup: TempSetup,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ):
+        monkeypatch.setattr(startup, "DEBUG", True)
+        monkeypatch.setattr(BpodPaths, "verify", lambda _self: False)
+        bpod_paths = BpodPaths.create(temp_setup.bpod_path)
+
+        with caplog.at_level(logging.ERROR), pytest.raises(RuntimeError):
+            startup.create_default_directories(bpod_paths)
+
+        assert_logged(
+            caplog,
+            logging.ERROR,
+            f"Failed to verify default Bpod directories for {bpod_paths.base_dir}",
+        )
+
+    def test_debug_check_skipped_when_debug_false(
+        self, temp_setup: TempSetup, monkeypatch: pytest.MonkeyPatch
+    ):
+        monkeypatch.setattr(startup, "DEBUG", False)
+        monkeypatch.setattr(BpodPaths, "verify", lambda _self: False)
+        bpod_paths = BpodPaths.create(temp_setup.bpod_path)
+
+        startup.create_default_directories(bpod_paths)
+
 
 class TestInitializeBpodSystem:
     def test_unsupported_environment(

@@ -2,8 +2,10 @@ import pathlib
 import shutil
 
 from bpod_rig import defaults, examples, log
+from bpod_rig.IO.utils import dirs_match
 
 logger = log.get_logger(__name__)
+DEBUG = False
 
 
 def copy_examples(
@@ -67,3 +69,15 @@ def copy_examples(
             except Exception:
                 logger.exception("Error copying %s!", item)
                 raise
+
+        if DEBUG and not dirs_match(
+            source_file_dir,
+            destination,
+            allow_extra=bool(destination_dir_contents),
+        ):
+            msg = (
+                f"Copied {source_key} examples in {destination}"
+                f" did not match {source_file_dir}"
+            )
+            logger.error(msg)
+            raise RuntimeError(msg)

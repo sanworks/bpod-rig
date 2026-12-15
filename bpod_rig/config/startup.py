@@ -16,6 +16,7 @@ from bpod_rig.examples.copy import copy_examples
 from bpod_rig.log import BpodLogger
 
 logger = logging.getLogger(__name__)
+DEBUG = False
 
 
 class InitState(Enum):
@@ -335,6 +336,11 @@ def create_default_directories(bpod_paths: BpodPaths) -> None:
             subdir.mkdir(parents=True, exist_ok=True)
         else:
             logger.debug("Subdirectory already exists: %s", subdir)
+
+    if DEBUG and (not bpod_paths.base_dir.is_dir() or not bpod_paths.verify()):
+        msg = f"Failed to verify default Bpod directories for {bpod_paths.base_dir}"
+        logger.error(msg)
+        raise RuntimeError(msg)
 
 
 def copy_default_files(bpod_paths: BpodPaths, *, override: bool = False) -> None:
