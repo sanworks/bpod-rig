@@ -140,6 +140,12 @@ class BpodPaths(ModelWithMetadata):
             if not _path.exists():
                 logger.error("Bpod subdirectory %s does not exist", _path)
                 dir_verified = False
+            elif not _path.is_dir():
+                logger.error(
+                    "Path %s exists but is not a directory",
+                    _path,
+                )
+                dir_verified = False
 
         return dir_verified
 

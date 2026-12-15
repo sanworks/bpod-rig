@@ -184,6 +184,16 @@ class TestBpodPathsModel:
 
         assert bp.verify() is False
 
+    def test_verify_file_instead_of_dir(self, paths: BpodPathsDict):
+        bp = BpodPaths.create(base_dir=paths["base_dir"])
+        for name, subdir in bp.get_dirs().items():
+            if name != "Logs":
+                subdir.mkdir(parents=True, exist_ok=True)
+        bp.log_dir.parent.mkdir(parents=True, exist_ok=True)
+        bp.log_dir.write_text("not a directory")
+
+        assert bp.verify() is False
+
 
 class TestSystemSettingsModel:
     @pytest.fixture
