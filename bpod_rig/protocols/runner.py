@@ -1,13 +1,12 @@
-"""Resolve and launch protocol scripts as subprocesses."""
+"""Launch protocol scripts as subprocesses."""
 
 import os
 import shlex
 import subprocess
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from pathlib import Path
 
-from bpod_rig.protocols.manager import ProtocolManager
 from bpod_rig.session import ENV_SESSION_DIR
 
 # Environment variables read by ``bpod_core.bpod.Bpod.__init__``. They override the
@@ -15,35 +14,6 @@ from bpod_rig.session import ENV_SESSION_DIR
 # checks that bpod-core still reads these names.
 ENV_PORT = "BPOD_OVERRIDE_PORT"
 ENV_SERIAL_NUMBER = "BPOD_OVERRIDE_SERIAL_NUMBER"
-
-
-def resolve_protocol(protocol: str, protocol_dir: Callable[[], Path]) -> Path:
-    """Resolve a protocol name or path to a protocol file.
-
-    Parameters
-    ----------
-    protocol
-        Path to a ``.py`` file, or the name of a protocol in the protocol directory
-        (see :meth:`ProtocolManager.find_protocol_file`).
-    protocol_dir
-        Returns the protocol directory.
-        Only called when ``protocol`` is not a path to a file.
-
-    Returns
-    -------
-        The protocol file.
-
-    Raises
-    ------
-    FileNotFoundError
-        If no matching protocol is found.
-    ValueError
-        If the name matches multiple protocols.
-    """
-    path = Path(protocol)
-    if path.suffix == ".py" and path.is_file():
-        return path
-    return ProtocolManager(protocol_dir()).find_protocol_file(protocol)
 
 
 def build_bpod_env(
