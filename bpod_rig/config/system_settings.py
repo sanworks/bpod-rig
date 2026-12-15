@@ -5,6 +5,7 @@ from typing import Annotated
 
 from pydantic import UUID4, Field, PastDate
 
+import bpod_rig
 from bpod_rig import log
 from bpod_rig.config.base import ModelWithMetadata, SettingsMetadata
 from bpod_rig.config.bpod_settings import BpodPaths
@@ -247,7 +248,7 @@ class SystemSettings(ModelWithMetadata):
         cls,
         paths: BpodDir,
         *,
-        current_version: str = "0.0.0",
+        current_version: str = bpod_rig.__version__,
         phone_home_opt_in: bool = False,
         debug: bool = False,
         bpod_dirs: list[BpodPaths] | None = None,
@@ -263,7 +264,7 @@ class SystemSettings(ModelWithMetadata):
         paths : BpodDir
             System paths configuration
         current_version : str, optional
-            Currently installed version (default: "0.0.0")
+            Currently installed version (default: the installed bpod_rig version)
         phone_home_opt_in : bool, optional
             Whether user opted into telemetry (default: False)
         debug : bool, optional
