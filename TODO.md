@@ -13,10 +13,6 @@
 - **Impact**: Clobbers previously saved fields (`phone_home_opt_in`, `phone_home_id`, `debug`, `last_update_check`, `metadata.creation_date`, `metadata.username`) as well as any custom subdirectory overrides in `sys_settings.paths`.
 - **Expected behavior**: Preserve the loaded `SystemSettings` instance when reinitializing an invalid directory (updating `paths` only if the user changes the directory, and updating modification time on save).
 
-## 3. Add unit test log messages
-
-- Review and add structured log messages / logging assertions across unit tests (e.g., verifying expected debug/info/warning logs and keeping `pytest.log` output clear and informative).
-
-## 4. Port `_dirs_match` to `bpod_rig/IO/utils.py`
+## 3. Port `_dirs_match` to `bpod_rig/IO/utils.py`
 
 - Move the `_dirs_match` directory comparison helper out of `tests/bpod_rig/examples/test_copy.py` into `bpod_rig/IO/utils.py` so it can be reused for sanity checks during initialization if needed.
