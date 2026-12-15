@@ -1,6 +1,6 @@
 """Create the example liquid calibration JSON with 8 valves and dummy measurements."""
 
-import datetime
+import datetime as dt
 from pathlib import Path
 
 from bpod_rig.calibration.liquid.models import ValveDataManager
@@ -19,7 +19,7 @@ def add_dummy_measurements(valvemanager: ValveDataManager) -> None:
     >>> dummy_liquid_manager = create_empty_valve_data_manager()
     >>> add_dummy_measurements(dummy_liquid_manager)
     """
-    origin_date = datetime.datetime(2000, 1, 1)
+    origin_date = dt.datetime(2000, 1, 1)
     valve1 = valvemanager.get_valve("Valve1")
     valve1.add_measurement(22, 2)
     valve1.add_measurement(66, 9.5)

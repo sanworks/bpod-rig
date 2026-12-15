@@ -1,6 +1,6 @@
 """Create and load the session folder handed to a protocol."""
 
-import datetime
+import datetime as dt
 import importlib.metadata
 import os
 import platform
@@ -74,7 +74,7 @@ def subject_dir(data_dir: Path, protocol: str, subject: str) -> Path:
     return data_dir / protocol / validate_subject(subject)
 
 
-def session_name(subject: str, protocol: str, started: datetime.datetime) -> str:
+def session_name(subject: str, protocol: str, started: dt.datetime) -> str:
     """Return the name of a session.
 
     The name follows Bpod_Gen2's data file names, except that the timestamp keeps the
@@ -89,7 +89,7 @@ def session_name(subject: str, protocol: str, started: datetime.datetime) -> str
 
 
 def session_dir_for(
-    data_dir: Path, protocol: str, subject: str, started: datetime.datetime
+    data_dir: Path, protocol: str, subject: str, started: dt.datetime
 ) -> Path:
     """Return the folder of the session of a subject on a protocol at a given time.
 
@@ -109,7 +109,7 @@ class SessionConfig(BaseModel):
     protocol_path: Annotated[Path, Field(description="Path to the protocol file.")]
     subject: Annotated[str, Field(description="Subject identifier.")]
     started: Annotated[
-        datetime.datetime, Field(description="When the session was created.")
+        dt.datetime, Field(description="When the session was created.")
     ]
     port: Annotated[
         str | None, Field(description="Serial port of the Bpod, if specified.")
@@ -126,7 +126,7 @@ class SessionConfig(BaseModel):
         *,
         port: str | None = None,
         serial_number: int | str | None = None,
-        now: datetime.datetime | None = None,
+        now: dt.datetime | None = None,
     ) -> "SessionConfig":
         """Build the configuration of a session that starts now.
 
@@ -147,7 +147,7 @@ class SessionConfig(BaseModel):
             protocol=protocol_path.stem,
             protocol_path=protocol_path.absolute(),
             subject=subject,
-            started=(now or datetime.datetime.now()).astimezone(),
+            started=(now or dt.datetime.now()).astimezone(),
             port=port,
             serial_number=None if serial_number is None else str(serial_number),
         )

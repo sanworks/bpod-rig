@@ -1,4 +1,4 @@
-import datetime
+import datetime as dt
 from pathlib import Path
 from typing import TypedDict
 
@@ -15,14 +15,14 @@ class TestMetadataModel:
     def test_default(self):
         """Tests the default values of the SettingsMetadata model."""
         bm = SettingsMetadata()
-        assert bm.creation_date == datetime.date.today()
+        assert bm.creation_date == dt.date.today()
         assert bm.modified_datetime is None
         assert bm.username == "BpodUser"
 
     def test_good_manual_vals(self):
         """Tests creating a SettingsMetadata model with valid manual values."""
-        past_creation_date = datetime.date(2025, 1, 1)
-        past_save_datetime = datetime.datetime(2025, 2, 1)
+        past_creation_date = dt.date(2025, 1, 1)
+        past_save_datetime = dt.datetime(2025, 2, 1)
         new_user = "TestUser"
 
         bm = SettingsMetadata(
@@ -38,11 +38,11 @@ class TestMetadataModel:
     def test_validator_failure(self):
         """Tests that pydantic validators raise ValidationErrors for bad data."""
         with pytest.raises(ValidationError):
-            future_creation_date = datetime.date(3000, 1, 1)
+            future_creation_date = dt.date(3000, 1, 1)
             SettingsMetadata(creation_date=future_creation_date)
 
         with pytest.raises(ValidationError):
-            future_save_datetime = datetime.datetime.now() + datetime.timedelta(hours=1)
+            future_save_datetime = dt.datetime.now() + dt.timedelta(hours=1)
             SettingsMetadata(modified_datetime=future_save_datetime)
 
         with pytest.raises(ValidationError):
