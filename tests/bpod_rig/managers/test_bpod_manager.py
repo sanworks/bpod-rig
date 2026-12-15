@@ -105,6 +105,18 @@ class TestBpodManager:
         compare_bpod_info(returned_bpod, bpod_info_2)
 
     @pytest.mark.finds_bpods(2)
+    def test_select_bpod_negative_index(self) -> None:
+        returned_bpod = self.bpm.select_bpod(index=-1)
+        assert self.bpm.current_bpod is not None
+        compare_bpod_info(self.bpm.current_bpod, bpod_info_2)
+        compare_bpod_info(returned_bpod, bpod_info_2)
+
+        returned_bpod = self.bpm.select_bpod(index=-2)
+        assert self.bpm.current_bpod is not None
+        compare_bpod_info(self.bpm.current_bpod, bpod_info_1)
+        compare_bpod_info(returned_bpod, bpod_info_1)
+
+    @pytest.mark.finds_bpods(2)
     def test_select_bpod_errors(self, caplog: pytest.LogCaptureFixture) -> None:
         with pytest.raises(ValueError):
             # Parameters are required with multiple Bpods
@@ -115,13 +127,16 @@ class TestBpodManager:
             self.bpm.select_bpod(serial="bad_serial")
             assert "not found" in caplog.messages
 
-        with pytest.raises(IndexError, match="out of range"):
+        with pytest.raises(IndexError, match=r"Index -?[0-9]+ out of range!"):
             self.bpm.select_bpod(index=99)
 
-        with pytest.raises(IndexError, match="out of range"):
-            self.bpm.select_bpod(index=-1)
+        with pytest.raises(IndexError, match=r"Index -?[0-9]+ out of range!"):
+            self.bpm.select_bpod(index=2)  # one past the last valid index
 
-        with pytest.raises(IndexError, match="out of range"):
+        with pytest.raises(IndexError, match=r"Index -?[0-9]+ out of range!"):
+            self.bpm.select_bpod(index=-3)  # one before the first valid index
+
+        with pytest.raises(IndexError, match=r"Index -?[0-9]+ out of range!"):
             self.bpm.select_bpod(index=-99)
 
     def test_format_no_bpods(self) -> None:

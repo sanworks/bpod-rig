@@ -44,7 +44,8 @@ class BpodManager:
         serial : SerialNumber (optional)
             SerialNumber of the Bpod to select
         index : int (optional)
-            index of the Bpod to select
+            index of the Bpod to select. Negative values count from the end of the
+            list, e.g. -1 selects the last Bpod.
 
         Returns
         -------
@@ -72,7 +73,7 @@ class BpodManager:
             else:
                 raise ValueError(f"Bpod {serial} not found!")
         elif index is not None:
-            if not 0 <= index < len(serials):
+            if not -len(serials) <= index < len(serials):
                 raise IndexError(f"Index {index} out of range!")
             self.logger.info("Bpod with index %d found!", index)
             self.current_bpod = self._all_local_bpods[serials[index]]  # type: ignore
