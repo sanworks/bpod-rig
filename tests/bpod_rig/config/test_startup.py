@@ -436,3 +436,69 @@ class TestCheckSupportedEnvironment:
         monkeypatch.setattr(defaults, "BPOD_RIG_PYTHON", same_python)
 
         assert startup.check_supported_environment() is False
+
+
+class TestCLIStartupChoiceAdapter:
+    @pytest.fixture
+    def adapter(self) -> startup.CLIStartupChoiceAdapter:
+        return startup.CLIStartupChoiceAdapter()
+
+    def test_choose_override_path_abort(
+        self,
+        adapter: startup.CLIStartupChoiceAdapter,
+        monkeypatch: pytest.MonkeyPatch,
+    ):
+        monkeypatch.setattr(startup, "yes_no_prompt", lambda _prompt: None)
+
+        assert adapter.choose_override_path(Path("/default")) is None
+
+    def test_choose_override_path_keep_default(
+        self,
+        adapter: startup.CLIStartupChoiceAdapter,
+        monkeypatch: pytest.MonkeyPatch,
+    ):
+        monkeypatch.setattr(startup, "yes_no_prompt", lambda _prompt: False)
+
+        assert adapter.choose_override_path(Path("/default")) == Path("/default")
+
+    def test_choose_override_path_custom(
+        self,
+        adapter: startup.CLIStartupChoiceAdapter,
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+    ):
+        custom_dir = tmp_path / "Custom"
+        recorded_must_exist: list[bool] = []
+
+        def fake_prompt_for_path(
+            _prompt: str, *, must_exist: bool = True
+        ) -> Path | None:
+            recorded_must_exist.append(must_exist)
+            return custom_dir
+
+        monkeypatch.setattr(startup, "yes_no_prompt", lambda _prompt: True)
+        monkeypatch.setattr(startup, "prompt_for_path", fake_prompt_for_path)
+
+        assert adapter.choose_override_path(Path("/default")) == custom_dir
+        assert recorded_must_exist == [False]
+
+    @pytest.mark.parametrize(
+        "method_name",
+        [
+            "choose_reinitialize_invalid_dir",
+            "choose_reinitialize_invalid_system_config",
+            "choose_copy_defaults",
+        ],
+    )
+    @pytest.mark.parametrize("response", [True, False, None])
+    def test_yes_no_prompt_delegation(
+        self,
+        adapter: startup.CLIStartupChoiceAdapter,
+        monkeypatch: pytest.MonkeyPatch,
+        method_name: str,
+        response: bool | None,  # noqa: FBT001
+    ):
+        monkeypatch.setattr(startup, "yes_no_prompt", lambda _prompt: response)
+
+        method = getattr(adapter, method_name)
+        assert method(Path("/some/path")) is response
