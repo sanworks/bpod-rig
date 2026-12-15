@@ -5,7 +5,7 @@ from typing import TypedDict
 import pytest
 from pydantic import ValidationError
 
-from bpod_rig.config.base import SettingsMetadata
+from bpod_rig.config.base import ModelWithMetadata, SettingsMetadata
 from bpod_rig.config.bpod_paths import BpodPaths
 from bpod_rig.config.system_settings import SystemSettings
 
@@ -51,6 +51,31 @@ class TestMetadataModel:
         with pytest.raises(ValidationError):
             too_short_username = ""
             SettingsMetadata(username=too_short_username)
+
+
+class _SampleModel(ModelWithMetadata):
+    value: int = 1
+
+
+class TestModelWithMetadata:
+    def test_forward_username(self):
+        model = _SampleModel(username="Alice")  # type: ignore[call-arg]
+        assert model.metadata.username == "Alice"
+
+    def test_explicit_metadata_takes_precedence(self):
+        model = _SampleModel(
+            metadata=SettingsMetadata(username="Explicit"),
+            username="Ignored",  # type: ignore[call-arg]
+        )
+        assert model.metadata.username == "Explicit"
+
+    def test_update_modification_time(self):
+        model = _SampleModel(metadata=SettingsMetadata())
+        assert model.metadata.modified_datetime is None
+
+        model.update_modification_time()
+
+        assert isinstance(model.metadata.modified_datetime, datetime.datetime)
 
 
 class BpodPathsDict(TypedDict):
@@ -109,6 +134,56 @@ class TestBpodPathsModel:
         assert bp.log_dir == paths["log_dir"]
         assert bp.calibration_dir == paths["calibration_dir"]
 
+    def test_create_from_str_base_dir(self, tmp_path: Path):
+        base_dir = tmp_path / "Bpod"
+        bp = BpodPaths.create(base_dir=str(base_dir))
+
+        assert bp.base_dir == base_dir
+        assert bp.protocol_dir == base_dir / "Protocols"
+        assert bp.data_dir == base_dir / "Data"
+        assert bp.log_dir == base_dir / "Logs"
+        assert bp.calibration_dir == base_dir / "Calibration"
+
+    def test_create_with_custom_subdirs(self, tmp_path: Path):
+        base_dir = tmp_path / "Bpod"
+        bp = BpodPaths.create(
+            base_dir=base_dir,
+            protocol_dir=tmp_path / "CustomProtocols",
+            data_dir=tmp_path / "CustomData",
+            log_dir=tmp_path / "CustomLogs",
+            calibration_dir=tmp_path / "CustomCalibration",
+        )
+
+        assert bp.protocol_dir == tmp_path / "CustomProtocols"
+        assert bp.data_dir == tmp_path / "CustomData"
+        assert bp.log_dir == tmp_path / "CustomLogs"
+        assert bp.calibration_dir == tmp_path / "CustomCalibration"
+
+    def test_get_dirs(self, paths: BpodPathsDict):
+        bp = BpodPaths.create(base_dir=paths["base_dir"])
+
+        assert bp.get_dirs() == {
+            "Protocols": paths["protocol_dir"],
+            "Data": paths["data_dir"],
+            "Logs": paths["log_dir"],
+            "Calibration": paths["calibration_dir"],
+        }
+
+    def test_verify_all_exist(self, paths: BpodPathsDict):
+        bp = BpodPaths.create(base_dir=paths["base_dir"])
+        for subdir in bp.get_dirs().values():
+            subdir.mkdir(parents=True, exist_ok=True)
+
+        assert bp.verify() is True
+
+    def test_verify_missing_subdir(self, paths: BpodPathsDict):
+        bp = BpodPaths.create(base_dir=paths["base_dir"])
+        for name, subdir in bp.get_dirs().items():
+            if name != "Logs":
+                subdir.mkdir(parents=True, exist_ok=True)
+
+        assert bp.verify() is False
+
 
 class TestSystemSettingsModel:
     @pytest.fixture
@@ -133,3 +208,13 @@ class TestSystemSettingsModel:
         assert not settings.phone_home_opt_in
         assert not settings.debug
         assert settings.paths == paths["system_paths"]
+
+    def test_update_modification_time(self, paths: dict[str, BpodPaths]):
+        settings = SystemSettings.create(paths=paths["system_paths"])
+        assert settings.metadata.modified_datetime is None
+        assert settings.paths.metadata.modified_datetime is None
+
+        settings.update_modification_time()
+
+        assert isinstance(settings.metadata.modified_datetime, datetime.datetime)
+        assert isinstance(settings.paths.metadata.modified_datetime, datetime.datetime)
