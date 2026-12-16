@@ -1,3 +1,4 @@
+import datetime as dt
 import logging
 import os
 import tempfile
@@ -11,6 +12,7 @@ import pytest
 
 from bpod_rig import defaults
 from bpod_rig.config import startup, system_settings
+from bpod_rig.config.base import SettingsMetadata
 from bpod_rig.config.bpod_paths import BpodPaths
 from bpod_rig.log import BpodLogger, DynamicFileHandler, get_log_config
 
@@ -101,6 +103,32 @@ def invalid_bpod_paths(temp_setup: TempSetup) -> BpodPaths:
     return system_paths
 
 
+@pytest.fixture
+def custom_invalid_system_settings(
+    temp_setup: TempSetup,
+) -> system_settings.SystemSettings:
+    invalid_bpod_path = temp_setup.temp_path / "InvalidBpod"
+    custom_protocol_dir = temp_setup.temp_path / "CustomProtocols"
+    system_paths = BpodPaths.create(
+        base_dir=invalid_bpod_path,
+        protocol_dir=custom_protocol_dir,
+        metadata=SettingsMetadata(
+            creation_date=dt.date(2024, 1, 10), username="PathsOwner"
+        ),
+    )
+    startup.create_default_directories(system_paths)
+    existing = system_settings.SystemSettings.create(
+        paths=system_paths,
+        current_version="1.2.3",
+        phone_home_opt_in=True,
+        debug=True,
+        metadata=SettingsMetadata(creation_date=dt.date(2024, 1, 15), username="Alice"),
+    )
+    defaults.SYSTEM_CONFIG_FILE.write_text(existing.model_dump_json())
+    system_paths.log_dir.rmdir()
+    return existing
+
+
 @dataclass
 class ConfigurableChoiceAdapter(startup.StartupChoiceProtocol):
     """Adapter to provide configurable choices for testing purposes.
@@ -116,6 +144,7 @@ class ConfigurableChoiceAdapter(startup.StartupChoiceProtocol):
 
     override_path: Path | None = None
     abort_override_path: bool = False
+    reuse_bpod_paths: bool | None = True
     reinitialize_system_config: bool | None = True
     reinitialize: bool | None = True
     copy_defaults: bool | None = True
@@ -126,6 +155,9 @@ class ConfigurableChoiceAdapter(startup.StartupChoiceProtocol):
         if self.override_path is not None:
             return self.override_path
         return default_path
+
+    def choose_reuse_bpod_paths(self, existing_path: Path) -> bool | None:
+        return self.reuse_bpod_paths
 
     def choose_reinitialize_invalid_system_config(
         self, invalid_path: Path
@@ -385,12 +417,6 @@ class TestInitializeBpodSystem:
             f"Copying default files to {custom_path} (override=True)",
         )
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason=(
-            "See TODO.md #1: invalid-dir reinit currently resets to DEFAULT_BPOD_PATH"
-        ),
-    )
     def test_choose_reinitialize_invalid_dir(
         self, invalid_bpod_paths: BpodPaths, caplog: pytest.LogCaptureFixture
     ):
@@ -426,6 +452,86 @@ class TestInitializeBpodSystem:
         assert result.state == startup.InitState.COMPLETED
         assert result.bpod_path == invalid_bpod_paths.base_dir
         assert_bpod_dirs_exist(invalid_bpod_paths)
+
+    def test_reinitialize_invalid_dir_reuse_preserves_settings_and_custom_subdirs(
+        self,
+        custom_invalid_system_settings: system_settings.SystemSettings,
+        caplog: pytest.LogCaptureFixture,
+    ):
+        caplog.clear()
+        with caplog.at_level(logging.DEBUG):
+            result = startup.initialize_bpod_system(
+                choices=ConfigurableChoiceAdapter(
+                    reinitialize=True, reuse_bpod_paths=True
+                ),
+                logger=get_logger(),
+            )
+
+        assert result.state == startup.InitState.COMPLETED
+        assert result.bpod_path == custom_invalid_system_settings.paths.base_dir
+        assert_bpod_dirs_exist(custom_invalid_system_settings.paths)
+
+        saved = system_settings.load_system_configuration(defaults.SYSTEM_CONFIG_FILE)
+        assert saved.current_version == "1.2.3"
+        assert saved.phone_home_opt_in is True
+        assert saved.debug is True
+        assert saved.metadata.username == "Alice"
+        assert saved.metadata.creation_date == dt.date(2024, 1, 15)
+        assert saved.metadata.modified_datetime is not None
+        assert saved.paths.base_dir == custom_invalid_system_settings.paths.base_dir
+        assert (
+            saved.paths.protocol_dir
+            == custom_invalid_system_settings.paths.protocol_dir
+        )
+        assert saved.paths.metadata.username == "PathsOwner"
+        assert saved.paths.metadata.creation_date == dt.date(2024, 1, 10)
+
+        assert_logged(caplog, logging.INFO, "failed verification.")
+        assert_logged(
+            caplog,
+            logging.INFO,
+            "Reinitializing Bpod directory after failed verification.",
+        )
+
+    def test_reinitialize_invalid_dir_change_path_preserves_settings(
+        self,
+        temp_setup: TempSetup,
+        custom_invalid_system_settings: system_settings.SystemSettings,
+        caplog: pytest.LogCaptureFixture,
+    ):
+        new_bpod_path = temp_setup.temp_path / "ReplacementBpod"
+        caplog.clear()
+        with caplog.at_level(logging.DEBUG):
+            result = startup.initialize_bpod_system(
+                choices=ConfigurableChoiceAdapter(
+                    reinitialize=True,
+                    reuse_bpod_paths=False,
+                    override_path=new_bpod_path,
+                ),
+                logger=get_logger(),
+            )
+
+        assert result.state == startup.InitState.COMPLETED
+        assert result.bpod_path == new_bpod_path
+        assert_bpod_dirs_exist(BpodPaths.create(new_bpod_path))
+        assert not custom_invalid_system_settings.paths.log_dir.exists()
+
+        saved = system_settings.load_system_configuration(defaults.SYSTEM_CONFIG_FILE)
+        assert saved.paths.base_dir == new_bpod_path
+        assert saved.paths.protocol_dir == new_bpod_path / "Protocols"
+        assert saved.current_version == "1.2.3"
+        assert saved.phone_home_opt_in is True
+        assert saved.debug is True
+        assert saved.metadata.username == "Alice"
+        assert saved.metadata.creation_date == dt.date(2024, 1, 15)
+        assert saved.metadata.modified_datetime is not None
+
+        assert_logged(caplog, logging.INFO, "failed verification.")
+        assert_logged(
+            caplog,
+            logging.INFO,
+            "Reinitializing Bpod directory after failed verification.",
+        )
 
     def test_log_swap_stream(
         self, temp_setup: TempSetup, caplog: pytest.LogCaptureFixture
@@ -606,6 +712,56 @@ class TestInitializeBpodSystem:
             not in caplog.text
         )
 
+    def test_abort_reuse_bpod_paths(
+        self, invalid_bpod_paths: BpodPaths, caplog: pytest.LogCaptureFixture
+    ):
+        caplog.clear()
+        with caplog.at_level(logging.DEBUG):
+            result = startup.initialize_bpod_system(
+                choices=ConfigurableChoiceAdapter(
+                    reinitialize=True, reuse_bpod_paths=None
+                ),
+                logger=get_logger(),
+            )
+
+        assert result.state == startup.InitState.ABORTED
+        assert result.bpod_path == invalid_bpod_paths.base_dir
+        assert result.message == "User aborted path reuse decision."
+        assert not invalid_bpod_paths.log_dir.exists()
+        assert_logged(
+            caplog,
+            logging.INFO,
+            f"Bpod directory at {invalid_bpod_paths.base_dir} failed verification.",
+        )
+        assert (
+            "Reinitializing Bpod directory after failed verification."
+            not in caplog.text
+        )
+
+    def test_abort_override_path_after_declining_reuse(
+        self, invalid_bpod_paths: BpodPaths, caplog: pytest.LogCaptureFixture
+    ):
+        caplog.clear()
+        with caplog.at_level(logging.DEBUG):
+            result = startup.initialize_bpod_system(
+                choices=ConfigurableChoiceAdapter(
+                    reinitialize=True,
+                    reuse_bpod_paths=False,
+                    abort_override_path=True,
+                ),
+                logger=get_logger(),
+            )
+
+        assert result.state == startup.InitState.ABORTED
+        assert result.bpod_path is None
+        assert not invalid_bpod_paths.log_dir.exists()
+        assert_logged(
+            caplog,
+            logging.INFO,
+            "Reinitializing Bpod directory after failed verification.",
+        )
+        assert "Copying default files" not in caplog.text
+
 
 class TestCheckSystemIsInitialized:
     def test_happy_system_config_load(
@@ -751,6 +907,7 @@ class TestCLIStartupChoiceAdapter:
     @pytest.mark.parametrize(
         "method_name",
         [
+            "choose_reuse_bpod_paths",
             "choose_reinitialize_invalid_dir",
             "choose_reinitialize_invalid_system_config",
             "choose_copy_defaults",

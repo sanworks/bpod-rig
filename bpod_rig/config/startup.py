@@ -64,6 +64,15 @@ class StartupChoiceProtocol(Protocol):
         """
         ...
 
+    def choose_reuse_bpod_paths(self, existing_path: Path) -> bool | None:
+        """
+        When the system config file exists, but the provided BpodPaths fails to verify,
+        ask the user if they want to (attempt to) reuse the previous directories.
+        Return True if they want to reuse the existing paths, False, if they want
+        to change the paths, or None if they abort.
+        """
+        ...
+
     def choose_reinitialize_invalid_system_config(
         self, invalid_path: Path
     ) -> bool | None:
@@ -101,6 +110,13 @@ class CLIStartupChoiceAdapter(StartupChoiceProtocol):
             return default_path
         return prompt_for_path(
             "Please enter the path to create the Bpod directory", must_exist=False
+        )
+
+    def choose_reuse_bpod_paths(self, existing_path: Path) -> bool | None:
+        return yes_no_prompt(
+            "The system was previously initialized, but the directory "
+            "structure failed to verify. "
+            f"Reuse the Bpod directory path {existing_path}?"
         )
 
     def choose_reinitialize_invalid_dir(self, invalid_path: Path) -> bool | None:
@@ -215,6 +231,7 @@ def initialize_bpod_system(  # noqa: PLR0911
         # Time to verify our directory structure
         if not system_paths.verify():
             logger.info("Bpod directory at %s failed verification.", bpod_path)
+
             reinit = choices.choose_reinitialize_invalid_dir(bpod_path)
             if reinit is None:
                 return InitResult(
@@ -229,11 +246,21 @@ def initialize_bpod_system(  # noqa: PLR0911
                     bpod_path=bpod_path,
                 )
 
+            reuse = choices.choose_reuse_bpod_paths(system_paths.base_dir)
+            if reuse is None:
+                return InitResult(
+                    state=InitState.ABORTED,
+                    message="User aborted path reuse decision.",
+                    bpod_path=bpod_path,
+                )
+
             # Directory failed verification, but the user chose to reinitialize!
             logger.info("Reinitializing Bpod directory after failed verification.")
             return _execute_shared_setup(
                 choices=choices,
                 logger=logger,
+                existing_system_settings=sys_settings,
+                reuse_path=reuse,
             )
 
         # Update logging path and return verified system
@@ -256,28 +283,35 @@ def initialize_bpod_system(  # noqa: PLR0911
 def _execute_shared_setup(
     choices: StartupChoiceProtocol,
     logger: BpodLogger,
+    *,
+    existing_system_settings: system_settings.SystemSettings | None = None,
+    reuse_path: bool = True,
 ) -> InitResult:
     """Execute the shared setup sequence for fresh installation or reinitialization."""
     # Does the user want to override the paths?
-    chosen_path = choices.choose_override_path(defaults.DEFAULT_BPOD_PATH)
-    if chosen_path is None:
-        return InitResult(
-            state=InitState.ABORTED,
-            message="User aborted path selection.",
-        )
+    if existing_system_settings is not None and reuse_path:
+        system_paths = existing_system_settings.paths
+    else:
+        chosen_path = choices.choose_override_path(defaults.DEFAULT_BPOD_PATH)
+        if chosen_path is None:
+            return InitResult(
+                state=InitState.ABORTED,
+                message="User aborted path selection.",
+            )
+        system_paths = BpodPaths.create(base_dir=chosen_path)
+
+    bpod_path = system_paths.base_dir
 
     # Ask if they want default calibration and protocols copied over
-    copy_defaults = choices.choose_copy_defaults(chosen_path)
+    copy_defaults = choices.choose_copy_defaults(bpod_path)
     if copy_defaults is None:
         return InitResult(
             state=InitState.ABORTED,
             message="User aborted default files selection.",
-            bpod_path=chosen_path,
+            bpod_path=bpod_path,
         )
 
     # Create the directory structure on disk
-    system_paths = BpodPaths.create(base_dir=chosen_path)
-    bpod_path = system_paths.base_dir
     create_default_directories(system_paths)
 
     # Populate default files if requested (overwrite stale/partial installs)
@@ -293,7 +327,12 @@ def _execute_shared_setup(
     logger.swap_stream(system_paths.log_dir)
 
     # Save the system configuration to disk
-    initial_system_config = system_settings.SystemSettings.create(system_paths)
+    if existing_system_settings is not None:
+        initial_system_config = existing_system_settings
+        initial_system_config.paths = system_paths
+    else:
+        initial_system_config = system_settings.SystemSettings.create(system_paths)
+
     config_path = initial_system_config.save_system_configuration()
 
     return InitResult(
