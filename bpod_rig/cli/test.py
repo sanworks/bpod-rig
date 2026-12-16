@@ -1,6 +1,7 @@
 """Test running for users to diagnose installation and hardware issues."""
 
-import os
+import subprocess
+import sys
 from pathlib import Path
 
 import bpod_core
@@ -69,14 +70,17 @@ def report_test_result(exit_code: int) -> None:
         typer.secho("\n✓ All tests passed!", fg=typer.colors.GREEN, bold=True)
     else:
         typer.secho("\n✗ Some tests failed.", fg=typer.colors.RED, bold=True)
+        raise typer.Exit(exit_code)
 
 
 def run_test(test_path: Path, *, hardware: bool = False) -> int:
     """Execute pytest on test path."""
-    run_command = f"pytest {test_path} -v"
     if hardware:
         raise NotImplementedError("Hardware tests not implemented yet.")
     # pytest.main doesn't work because of log capture issues
     # refactoring all cli to typer may allow us to use pytest.main in the future
-    exit_code = os.system(run_command)  # noqa: S605
-    return exit_code
+    # Use the current interpreter so the tests run in bpod-rig's own environment
+    result = subprocess.run(  # noqa: S603
+        [sys.executable, "-m", "pytest", str(test_path), "-v"], check=False
+    )
+    return result.returncode

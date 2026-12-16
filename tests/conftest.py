@@ -37,6 +37,10 @@ def pytest_addoption(parser: pytest.Parser):
 
 def pytest_configure(config: pytest.Config):
     config.addinivalue_line("markers", "hardware: mark test as hardware to run")
+    config.addinivalue_line(
+        "markers",
+        "finds_bpods(n): mock Bpod discovery to find n Bpods (0 if unmarked)",
+    )
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]):

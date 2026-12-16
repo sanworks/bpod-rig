@@ -117,7 +117,7 @@ def linearly_suggest_duration(
     """Suggest a duration based on a single measurement and a range."""
     ul_per_ms = float(amount / duration)
     if (amount < range_low) or (amount > range_high):
-        target_amount = (range_high - range_low) / 2
+        target_amount = range_low + (range_high - range_low) / 2
     else:
         bottom_part = amount - range_low
         top_part = range_high - amount

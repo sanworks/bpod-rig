@@ -40,6 +40,13 @@ find = { where = [""], include = ["*", "examples", "tests"], exclude = ["scripts
 # We need to explicitly include examples as it is a reserved name
 # We also include tests so users can verify installation on their systems
 
+[tool.setuptools.package-data]
+# Example content can be any file type (json, py, ...) and may be nested in folders
+"bpod_rig.examples" = ["**/*"]
+
+[tool.setuptools.exclude-package-data]
+"*" = ["__pycache__/*", "*.pyc"]
+
 [project.scripts]
 bpod = "bpod_rig.__main__:main"
 
