@@ -5,6 +5,7 @@ from typing import TypedDict
 import pytest
 from pydantic import ValidationError
 
+import bpod_rig
 from bpod_rig.config.base import SettingsMetadata
 from bpod_rig.config.bpod_settings import BpodPaths
 from bpod_rig.config.system_settings import BpodDir, SystemSettings
@@ -164,7 +165,7 @@ class TestSystemSettingsModel:
         """Tests that the default system settings are constructed correctly."""
         settings = SystemSettings.create(paths=paths["system_paths"])
 
-        assert settings.current_version == "0.0.0"
+        assert settings.current_version == bpod_rig.__version__
         assert settings.last_update_check is None
         assert settings.phone_home_id is None
         assert not settings.phone_home_opt_in

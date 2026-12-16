@@ -87,6 +87,26 @@ class TestPendingMeasurementsManager:
         n_states = 2 + 2 + 1
         assert len(statemachine.states) == n_states
 
+    def test_build_statemachine_subset_test_set(self) -> None:
+        # More valves pending than are in the explicit test set
+        self.manager.add_pending("Valve1", 10)
+        self.manager.add_pending("Valve2", 15)
+        self.manager.add_pending("Valve3", 20)
+        statemachine, test_set = self.manager.build_statemachine(
+            {"Valve1": 10, "Valve2": 15}
+        )
+        assert list(test_set) == ["Valve1", "Valve2"]
+        assert len(statemachine.states) == 2 + 2 + 1
+        assert "PulseValve3" not in statemachine.states
+
+    def test_build_statemachine_explicit_test_set_nothing_pending(self) -> None:
+        statemachine, _ = self.manager.build_statemachine({"Valve1": 10})
+        assert len(statemachine.states) == 1 + 1 + 1
+
+    def test_build_statemachine_nothing_pending(self) -> None:
+        with pytest.raises(AssertionError):
+            self.manager.build_statemachine()
+
 
 class TestIntegrationPendingCalibration:
     @pytest.mark.hardware

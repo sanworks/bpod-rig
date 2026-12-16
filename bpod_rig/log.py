@@ -1,4 +1,5 @@
 import atexit
+import contextlib
 import datetime
 import logging
 import shutil
@@ -118,6 +119,9 @@ class DynamicFileHandler(logging.FileHandler):
             self.temp_stream.close()
         if self.stream is not None:
             self.close()
+        if self.temp_stream is not None:
+            with contextlib.suppress(OSError):
+                Path(self.temp_stream.name).unlink(missing_ok=True)
 
     def swap_stream(self, logging_dir: Path | str) -> None:
         """Swaps the temporary stream for a file in the logging_dir directory.
@@ -164,7 +168,7 @@ class DynamicFileHandler(logging.FileHandler):
             self.logger.debug("Temp logfile copied and renamed to %s", new_logfile_path)
             # Open new stream and set to current stream
 
-        self.temp_stream.close()  # Close the tempfile which should delete it
+        self.temp_stream.close()
         self.logger.debug("Closing temp file stream")
 
     def _generate_filename(self) -> None:

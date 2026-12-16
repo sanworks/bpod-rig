@@ -30,6 +30,20 @@ class TestSuggestDuration:
         assert self.suggest_duration() == pytest.approx(44.0, abs=0.001)
 
 
+class TestLinearlySuggestDuration:
+    def test_in_range_lower_half(self) -> None:
+        # 2 uL in 20 ms (0.1 uL/ms), range 0-10: aim for midpoint of upper part
+        assert utils.linearly_suggest_duration(2, 20, 0, 10) == 60
+
+    def test_below_range_targets_midpoint(self) -> None:
+        # 2 uL in 20 ms (0.1 uL/ms), range 5-10: target 7.5 uL -> 75 ms
+        assert utils.linearly_suggest_duration(2, 20, 5, 10) == 75
+
+    def test_above_range_targets_midpoint(self) -> None:
+        # 20 uL in 200 ms (0.1 uL/ms), range 5-10: target 7.5 uL -> 75 ms
+        assert utils.linearly_suggest_duration(20, 200, 5, 10) == 75
+
+
 class TestCheckValveManagerUserUpdate:
     @pytest.fixture(autouse=True)
     def setup_method(self) -> None:
