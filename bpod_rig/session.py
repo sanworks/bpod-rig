@@ -21,6 +21,11 @@ from bpod_rig.IO import json_handler
 # Environment variable holding the path of the session folder of a protocol process.
 ENV_SESSION_DIR = "BPOD_RIG_SESSION_DIR"
 
+# Environment variables used by bpod-core for Bpod().
+# We test that these exist within Bpod.__init__ to maintain compatibility.
+ENV_PORT = "BPOD_OVERRIDE_PORT"
+ENV_SERIAL_NUMBER = "BPOD_OVERRIDE_SERIAL_NUMBER"
+
 CONFIG_DIR_NAME = "config"
 SESSION_FILE_NAME = "session.json"
 MACHINE_FILE_NAME = "machine.json"

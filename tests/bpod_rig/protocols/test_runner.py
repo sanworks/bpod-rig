@@ -11,13 +11,13 @@ from typer.testing import CliRunner
 import bpod_rig.__main__ as cli
 import bpod_rig.cli.run as run_cli
 from bpod_rig.protocols.runner import (
-    ENV_PORT,
-    ENV_SERIAL_NUMBER,
     build_bpod_env,
     build_command,
     run_protocol,
 )
 from bpod_rig.session import (
+    ENV_PORT,
+    ENV_SERIAL_NUMBER,
     ENV_SESSION_DIR,
     SessionOverrides,
     start_bpod_session,
