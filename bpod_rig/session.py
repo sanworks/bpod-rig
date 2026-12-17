@@ -113,9 +113,7 @@ class SessionConfig(BaseModel):
     protocol: Annotated[str, Field(description="Name of the protocol.")]
     protocol_path: Annotated[Path, Field(description="Path to the protocol file.")]
     subject: Annotated[str, Field(description="Subject identifier.")]
-    started: Annotated[
-        dt.datetime, Field(description="When the session was created.")
-    ]
+    started: Annotated[dt.datetime, Field(description="When the session was created.")]
     port: Annotated[
         str | None, Field(description="Serial port of the Bpod, if specified.")
     ] = None
@@ -225,20 +223,29 @@ def create_session_folder(session_dir: Path, config: SessionConfig) -> Path:
 
 @dataclass(frozen=True)
 class BpodSession:
-    """A session as seen by a running protocol."""
+    """The session of a running protocol.
+
+    Returned by :func:`start_bpod_session`: protocols shouldn't construct it themselves.
+    """
 
     session_dir: Path
-    """The session folder."""
+    """The session folder, which holds everything recorded for this session."""
 
     config: SessionConfig
-    """The configuration loaded from ``config/session.json``."""
+    """The configuration loaded from ``config/session.json``.
+
+    Includes the protocol, subject and start time.
+    """
 
     bpod: Bpod
     """The connected Bpod the protocol is running on."""
 
     @property
     def config_dir(self) -> Path:
-        """The folder holding the session's configuration files."""
+        """The ``config`` folder inside the session folder.
+
+        Holds ``session.json`` and ``machine.json``.
+        """
         return self.session_dir / CONFIG_DIR_NAME
 
     def save_data(self, trial: int, data: None) -> None:
@@ -259,25 +266,48 @@ class SessionOverrides(TypedDict, total=False):
 def start_bpod_session(
     bpod: Bpod | None = None, *, _overrides: SessionOverrides | None = None
 ) -> BpodSession:
-    """Start this protocol's session.
+    """Start the session of the running protocol.
+
+    Call this once near the top of a protocol. It loads the session configuration
+    that ``bpod run`` wrote to the session folder, connects to the Bpod if one is
+    not given, and records details of the machine and Bpod in
+    ``config/machine.json``.
+
+    The session folder is found through ``BPOD_RIG_SESSION_DIR``, which ``bpod run``
+    sets, so a protocol can only start a session when launched with ``bpod run``.
 
     Parameters
     ----------
     bpod
-        The connected Bpod. Created for you if not given.
+        The Bpod the protocol runs on. If omitted, ``Bpod()`` is called with its
+        default arguments. Either way, the port and serial number given to
+        ``bpod run`` take priority over those the protocol passes to ``Bpod()``.
     _overrides
-        Overrides that protocol authors should not need to touch.
+        Internal; replaces parts of the session that ``bpod run`` normally provides,
+        mainly for tests. See :class:`SessionOverrides`.
 
     Returns
     -------
-        The session, including its configuration.
+        The session, holding its folder, configuration and Bpod.
 
     Raises
     ------
     SessionError
-        If no session folder is overridden and the environment variable is not set.
+        If ``BPOD_RIG_SESSION_DIR`` is not set, i.e. the protocol was not started
+        with ``bpod run``.
     FileNotFoundError
-        If the session folder has no configuration.
+        If the session folder has no ``config/session.json``.
+    pydantic.ValidationError
+        If ``config/session.json`` is not a valid session configuration.
+
+    Examples
+    --------
+    >>> from bpod_core.bpod import Bpod
+    >>> from bpod_rig.session import start_bpod_session
+    >>> bpod = Bpod()
+    >>> session = start_bpod_session(bpod)
+    >>> session.config.subject
+    'mouse01'
     """
     overrides = _overrides or {}
     session_dir = overrides.get("session_dir")
