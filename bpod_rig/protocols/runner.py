@@ -7,12 +7,7 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-from bpod_rig.session import ENV_SESSION_DIR
-
-# Environment variables used by bpod-core for Bpod().
-# We test that these exist within Bpod.__init__ to maintain compatibility.
-ENV_PORT = "BPOD_OVERRIDE_PORT"
-ENV_SERIAL_NUMBER = "BPOD_OVERRIDE_SERIAL_NUMBER"
+from bpod_rig.session import ENV_PORT, ENV_SERIAL_NUMBER, ENV_SESSION_DIR
 
 
 def build_bpod_env(
