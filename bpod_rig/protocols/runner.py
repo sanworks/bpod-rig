@@ -83,6 +83,8 @@ def run_protocol(
     -------
         The protocol's exit code.
     """
+    # bpod-core's QBpod will eventually be used here
+    # It will also be launched with args and env vars
     result = subprocess.run(  # noqa: S603
         build_command(protocol_path, protocol_args),
         env=build_bpod_env(port, serial_number, session_dir=session_dir),
