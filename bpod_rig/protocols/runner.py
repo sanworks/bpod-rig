@@ -9,9 +9,8 @@ from pathlib import Path
 
 from bpod_rig.session import ENV_SESSION_DIR
 
-# Environment variables read by ``bpod_core.bpod.Bpod.__init__``. They override the
-# arguments the protocol passes to ``Bpod()``. Keep in sync with bpod-core; a test
-# checks that bpod-core still reads these names.
+# Environment variables used by bpod-core for Bpod().
+# We test that these exist within Bpod.__init__ to maintain compatibility.
 ENV_PORT = "BPOD_OVERRIDE_PORT"
 ENV_SERIAL_NUMBER = "BPOD_OVERRIDE_SERIAL_NUMBER"
 
@@ -57,7 +56,7 @@ def build_command(protocol_path: Path, protocol_args: str | None = None) -> list
     return [
         sys.executable,
         str(protocol_path),
-        *shlex.split(protocol_args or ""),  # split into list
+        *shlex.split(protocol_args or ""),  # split into an argv ready list
     ]
 
 
