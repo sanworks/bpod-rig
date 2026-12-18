@@ -1,51 +1,43 @@
 import pathlib
-import shutil
-import tempfile
-from collections.abc import Generator
 
 import pytest
 
-from bpod_rig.examples import calibration, copy, settings
+from bpod_rig import defaults, examples
+from bpod_rig.config import startup
+from bpod_rig.config.bpod_paths import BpodPaths
+from bpod_rig.examples import copy
+from bpod_rig.IO.utils import dirs_match
 
 
-@pytest.fixture()
-def temp_dirs() -> Generator[pathlib.Path, None, None]:
-    temp_dest_dir = pathlib.Path(tempfile.mkdtemp())
-
-    yield temp_dest_dir
-
-    shutil.rmtree(temp_dest_dir, ignore_errors=True)
+@pytest.fixture
+def bpod_paths(tmp_path: pathlib.Path) -> BpodPaths:
+    paths = BpodPaths.create(tmp_path / "Bpod")
+    startup.create_default_directories(paths)
+    return paths
 
 
 class TestCopyExamples:
-    def test_copy(self, temp_dirs: pathlib.Path) -> None:
-        calibration_dir = temp_dirs.joinpath("calibration")
-        settings_dir = temp_dirs.joinpath("settings")
-        calibration_dir.mkdir()
-        settings_dir.mkdir()
+    def test_examples_available(self) -> None:
+        assert examples.__all__
 
-        copy.copy_examples("calibration", calibration_dir)
-        copy.copy_examples("settings", settings_dir)
+    @pytest.mark.parametrize("example_name", examples.__all__)
+    def test_copy(self, example_name: str, tmp_path: pathlib.Path) -> None:
+        dest_dir = tmp_path / example_name
+        dest_dir.mkdir()
 
-        # This will not be robust if we also start copying directories,
-        # but for just files it will work for now
-        expected_cal_files = get_names_in_path(calibration.__path__[0])
-        expected_settings_files = get_names_in_path(settings.__path__[0])
+        copy.copy_examples(example_name, dest_dir)
 
-        cal_contents = get_names_in_path(calibration_dir)
-        settings_contents = get_names_in_path(settings_dir)
+        source_dir = pathlib.Path(examples.__path__[0]) / example_name
+        expected_items = get_relative_paths(source_dir)
+        copied_items = get_relative_paths(dest_dir)
 
-        for file in expected_cal_files:
-            assert file in cal_contents
-
-        for file in expected_settings_files:
-            assert file in settings_contents
+        assert copied_items == expected_items
 
     def test_copy_mixed_content(
-        self, temp_dirs: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Examples may contain .py files, other files and nested folders."""
-        source_root = temp_dirs.joinpath("source")
+        source_root = tmp_path.joinpath("source")
         example = source_root.joinpath("protocols")
         nested = example.joinpath("my_protocol", "sub")
         nested.mkdir(parents=True)
@@ -63,7 +55,7 @@ class TestCopyExamples:
         monkeypatch.setattr(copy.examples, "__path__", [str(source_root)])
         monkeypatch.setattr(copy.examples, "__all__", ["protocols"])
 
-        destination = temp_dirs.joinpath("destination")
+        destination = tmp_path.joinpath("destination")
         destination.mkdir()
         copy.copy_examples("protocols", destination)
 
@@ -84,14 +76,128 @@ class TestCopyExamples:
         with pytest.raises(ValueError):
             copy.copy_examples("invalid_key", pathlib.Path())
 
-    def test_invalid_path(self, temp_dirs: pathlib.Path) -> None:
+    @pytest.mark.parametrize("example_name", examples.__all__)
+    def test_invalid_path(self, example_name: str, tmp_path: pathlib.Path) -> None:
         with pytest.raises(FileNotFoundError):
-            copy.copy_examples("calibration", temp_dirs.joinpath("~~(__^·>"))
+            copy.copy_examples(example_name, tmp_path.joinpath("~~(__^·>"))
             # The directory ~~(__^·> (mouse) does not exist!
 
 
-def get_names_in_path(path: pathlib.Path | str) -> list[str]:
-    if isinstance(path, str):
-        path = pathlib.Path(path)
+class TestCopyDefaultFiles:
+    @pytest.mark.parametrize("example_name", examples.__all__)
+    def test_copies_examples_into_empty_dirs(
+        self, example_name: str, bpod_paths: BpodPaths
+    ) -> None:
+        startup.copy_default_files(bpod_paths)
 
-    return [item.name for item in path.iterdir() if item.name != "__pycache__"]
+        source_dir = pathlib.Path(examples.__path__[0]) / example_name
+        dest_dir = _get_example_dest_dir(bpod_paths, example_name)
+        assert dirs_match(source_dir, dest_dir)
+
+    @pytest.mark.parametrize("example_name", examples.__all__)
+    def test_override_false_preserves_existing_files(
+        self, example_name: str, bpod_paths: BpodPaths
+    ) -> None:
+        dest_dir = _get_example_dest_dir(bpod_paths, example_name)
+        sentinel = dest_dir / "existing_sentinel.txt"
+        sentinel.write_text("keep existing")
+
+        startup.copy_default_files(bpod_paths, override=False)
+
+        assert sentinel.read_text() == "keep existing"
+        assert [item.name for item in dest_dir.iterdir()] == ["existing_sentinel.txt"]
+
+    @pytest.mark.parametrize("example_name", examples.__all__)
+    def test_override_true_overwrites_existing_files(
+        self, example_name: str, bpod_paths: BpodPaths
+    ) -> None:
+        startup.copy_default_files(bpod_paths)
+
+        source_dir = pathlib.Path(examples.__path__[0]) / example_name
+        dest_dir = _get_example_dest_dir(bpod_paths, example_name)
+        for item in dest_dir.rglob("*"):
+            if item.is_file():
+                item.write_bytes(b"modified")
+
+        startup.copy_default_files(bpod_paths, override=True)
+
+        assert dirs_match(source_dir, dest_dir)
+
+    @pytest.mark.parametrize("example_name", examples.__all__)
+    def test_override_mixed_overwrites_defaults_and_preserves_custom_files(
+        self, example_name: str, bpod_paths: BpodPaths
+    ) -> None:
+        startup.copy_default_files(bpod_paths)
+
+        source_dir = pathlib.Path(examples.__path__[0]) / example_name
+        dest_dir = _get_example_dest_dir(bpod_paths, example_name)
+        for item in dest_dir.rglob("*"):
+            if item.is_file():
+                item.write_bytes(b"modified")
+
+        custom_file = dest_dir / "custom_user_file.txt"
+        custom_file.write_text("user content")
+
+        startup.copy_default_files(bpod_paths, override=True)
+
+        assert custom_file.read_text() == "user content"
+        assert dirs_match(source_dir, dest_dir, allowed_extra={"custom_user_file.txt"})
+
+    @pytest.mark.parametrize("example_name", examples.__all__)
+    def test_debug_check_passes_on_valid_copy(
+        self,
+        example_name: str,
+        tmp_path: pathlib.Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr(copy, "DEBUG", True)
+        dest_dir = tmp_path / example_name
+        dest_dir.mkdir()
+
+        copy.copy_examples(example_name, dest_dir)
+
+        custom_file = dest_dir / "custom_user_file.txt"
+        custom_file.write_text("keep")
+        copy.copy_examples(example_name, dest_dir, override_contents=True)
+        assert custom_file.read_text() == "keep"
+
+    def test_debug_check_raises_on_mismatch(
+        self, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        example_name = examples.__all__[0]
+        dest_dir = tmp_path / example_name
+        dest_dir.mkdir()
+        monkeypatch.setattr(copy, "DEBUG", True)
+        monkeypatch.setattr(copy, "dirs_match", lambda *_a, **_kw: False)
+
+        with pytest.raises(RuntimeError, match="did not match"):
+            copy.copy_examples(example_name, dest_dir)
+
+    def test_debug_check_skipped_when_debug_false(
+        self, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        example_name = examples.__all__[0]
+        dest_dir = tmp_path / example_name
+        dest_dir.mkdir()
+        monkeypatch.setattr(copy, "DEBUG", False)
+        monkeypatch.setattr(copy, "dirs_match", lambda *_a, **_kw: False)
+
+        copy.copy_examples(example_name, dest_dir)
+
+
+def get_relative_paths(root: pathlib.Path) -> set[pathlib.Path]:
+    return {
+        item.relative_to(root)
+        for item in root.rglob("*")
+        if "__pycache__" not in item.parts
+        and item.suffix != ".pyc"
+        and item.name not in defaults.IGNORED_NAMES
+    }
+
+
+def _get_example_dest_dir(bpod_paths: BpodPaths, example_name: str) -> pathlib.Path:
+    dirs_by_name = {name.lower(): path for name, path in bpod_paths.get_dirs().items()}
+    assert example_name in dirs_by_name, (
+        f"No BpodPaths subdirectory matches example {example_name!r}"
+    )
+    return dirs_by_name[example_name]

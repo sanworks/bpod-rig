@@ -77,6 +77,7 @@ dependencies = [
     { name = "bpod-core" },
     { name = "platformdirs" },
     { name = "pydantic" },
+    { name = "rich" },
     { name = "typer" },
 ]
 
@@ -120,6 +121,7 @@ requires-dist = [
     { name = "pyqt6", marker = "extra == 'pyt6'", specifier = "==6.12.1" },
     { name = "pyside6", marker = "extra == 'pyside6'", specifier = "==6.12.1" },
     { name = "pytest", marker = "extra == 'test'", specifier = ">=9.0.3" },
+    { name = "rich", specifier = ">=15.0.0" },
     { name = "qtpy", marker = "extra == 'gui'", specifier = "==2.4.3" },
     { name = "typer", specifier = ">=0.25.1" },
 ]
