@@ -25,6 +25,22 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["pytest>=9.0.2"]
+gui=[
+    "qtpy==2.4.3",
+]
+pyside6 = [
+    "pyside6==6.12.1",
+]
+pyside2 = [
+    "pyside2==5.15.2.1",
+]
+pyt5 = [
+    "pyqt5==5.15.11",
+]
+pyt6 = [
+    "pyqt6==6.12.1",
+]
+
 
 [project.urls]
 Changelog = "https://github.com/sanworks/bpod-rig/blob/main/CHANGELOG.md"

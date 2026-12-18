@@ -10,15 +10,17 @@ main_logger.setLevel(logging.NOTSET)
 main_logger.debug("Logging Started!")
 
 def launch_gui():
-    app = QtWidgets.QApplication(sys.argv)
+    if (app := QtWidgets.QApplication.instance()) is None:
+        app = QtWidgets.QApplication(sys.argv)
+
     app.setStyle("Fusion")
     mc = ManualControl(main_logger)
 
-    stylesheets = get_stylesheets(Path("bpod_gui/qss"))
+    stylesheets = get_stylesheets(Path("./bpod_rig/gui/qss"))
     apply_stylesheet(app, stylesheets, "base")
     apply_stylesheet(mc, stylesheets, "manual_control_interface")
 
-    # mc.show()
+    #mc.show()
     app.exec()
 
 def get_stylesheets(style_sheet_dir: Path):
