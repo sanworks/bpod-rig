@@ -245,6 +245,12 @@ class BpodSession:
     bpod: Bpod
     """The connected Bpod the protocol is running on."""
 
+    def __post_init__(self) -> None:
+        if not self.session_dir.exists():
+            raise SessionError(f"Session folder {self.session_dir} does not exist.")
+        if not self.session_dir.is_dir():
+            raise SessionError(f"Session folder {self.session_dir} is not a directory.")
+
     @property
     def config_dir(self) -> Path:
         """The ``config`` folder inside the session folder.
@@ -253,8 +259,27 @@ class BpodSession:
         """
         return self.session_dir / CONFIG_DIR_NAME
 
+    @property
+    def machine_info(self) -> MachineInfo:
+        """Information about the machine, software and Bpod that ran the session.
+
+        Loaded from ``config/machine.json``.
+        """
+        return MachineInfo.model_validate_json(
+            json_handler.read_json(self.config_dir / MACHINE_FILE_NAME)
+        )
+
     def save_data(self, trial: int, data: None) -> None:
         raise NotImplementedError("Saving of trial data not yet implemented.")
+
+    def check_session_state(self) -> bool:
+        """Check if the session is paused/stopped."""
+        raise NotImplementedError("Session state checking not yet implemented.")
+
+    def _register_plugin(self) -> None:
+        # This is a private method because I expect the plugin to be:
+        # myplugin = MyPlugin(session)
+        raise NotImplementedError("Plugin registration not yet implemented.")
 
 
 class SessionOverrides(TypedDict, total=False):
