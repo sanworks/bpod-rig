@@ -24,7 +24,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest>=9.0.2"]
 gui = [
     "qtpy==2.4.3",
 ]
@@ -38,6 +37,7 @@ pyt6 = [
     "pyqt6==6.12.1",
 ]
 
+test = ["pytest>=9.0.3"]
 
 [project.urls]
 Changelog = "https://github.com/sanworks/bpod-rig/blob/main/CHANGELOG.md"
