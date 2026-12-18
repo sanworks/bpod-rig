@@ -24,7 +24,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest>=9.0.2"]
+test = ["pytest>=9.0.3"]
 
 [project.urls]
 Changelog = "https://github.com/sanworks/bpod-rig/blob/main/CHANGELOG.md"
