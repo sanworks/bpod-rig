@@ -55,7 +55,7 @@ def build_command(protocol_path: Path, protocol_args: str | None = None) -> list
     ]
 
 
-def run_protocol(
+def start_protocol(
     protocol_path: Path,
     *,
     port: str | None = None,
