@@ -24,6 +24,19 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+gui = [
+    "qtpy==2.4.3",
+]
+pyside6 = [
+    "pyside6==6.12.1",
+]
+pyt5 = [
+    "pyqt5==5.15.11",
+]
+pyt6 = [
+    "pyqt6==6.12.1",
+]
+
 test = ["pytest>=9.0.3"]
 
 [project.urls]
@@ -53,6 +66,12 @@ bpod = "bpod_rig.__main__:main"
 exclude-newer = "2 weeks"
 exclude-newer-package = { bpod-core = false }
 required-version = ">=0.11.15"
+required-environments = [
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "sys_platform == 'darwin' and platform_machine == 'x86_64'",
+]
 
 [tool.pyright]
 venvPath = "."
