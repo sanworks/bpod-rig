@@ -376,7 +376,6 @@ def create_default_directories(bpod_paths: BpodPaths) -> None:
             logger.debug("Subdirectory already exists: %s", subdir)
 
 
-
 def copy_default_files(bpod_paths: BpodPaths, *, override: bool = False) -> None:
     """Copy default files into their respective Bpod directories.
 
