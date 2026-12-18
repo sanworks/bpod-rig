@@ -214,12 +214,14 @@ def create_session_folder(session_dir: Path, config: SessionConfig) -> Path:
     SessionError
         If the session folder already exists.
     """
-    config_dir = session_dir / CONFIG_DIR_NAME
-    try:
-        config_dir.mkdir(parents=True, exist_ok=False)
-    except FileExistsError as e:
-        raise SessionError(f"Session folder {session_dir} already exists.") from e
+    if session_dir.exists():
+        raise SessionError(f"Session folder {session_dir} already exists.")
 
+    # Write config files
+    config_dir = session_dir / CONFIG_DIR_NAME
+    config_dir.mkdir(parents=True)
+    protocol_copy_path = config_dir / config.protocol_path.name
+    protocol_copy_path.write_bytes(config.protocol_path.read_bytes())
     json_handler.write_json(config.model_dump_json(indent=2), config_dir, "session")
     return session_dir
 
