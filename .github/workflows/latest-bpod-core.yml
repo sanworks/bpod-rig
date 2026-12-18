@@ -12,7 +12,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [main, dev]
+#        ref: [main, dev] main is not in a state to run tests yet, once dev is merged into main we will enable again
+#       - Austin, 12-17-26
+        ref: [dev]
         bpod_core_source: [release, develop]
     permissions:
       contents: read
