@@ -1,22 +1,20 @@
-from qtpy.QtWidgets import QDialog, QLabel, QVBoxLayout, QPushButton
+from qtpy.QtWidgets import QDialog, QLabel, QPushButton, QVBoxLayout, QWidget
 
 
 class About(QDialog):
-    """
-    Extension of QDialog to serve as a simple about menu
-    """
+    """Extension of QDialog to serve as a simple about menu."""
 
-    def __init__(self, parent):
+    def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle("About Bpod GUI")
-        self.layout = QVBoxLayout()
+        self.main_layout = QVBoxLayout()
 
         text = QLabel("I'm Mr. Meeseeks! Look at meeeeeee!")
-        self.layout.addWidget(text)
+        self.main_layout.addWidget(text)
 
         okay_button = QPushButton()
         okay_button.setText("Okay!")
         okay_button.clicked.connect(self.close)
-        self.layout.addWidget(okay_button)
+        self.main_layout.addWidget(okay_button)
 
-        self.setLayout(self.layout)
+        self.setLayout(self.main_layout)

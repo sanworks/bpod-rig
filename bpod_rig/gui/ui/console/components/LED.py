@@ -3,8 +3,8 @@ from qtpy.QtCore import Qt
 
 
 class LED(QtWidgets.QAbstractButton):
-    def __init__(self, size: int = 25, *args, **kwargs) -> None:
-        super().__init__(*args, **kwargs)
+    def __init__(self, size: int = 25, parent: QtWidgets.QWidget | None = None) -> None:
+        super().__init__(parent)
         self.setCheckable(True)
         self._size = size
 
@@ -28,7 +28,9 @@ class LED(QtWidgets.QAbstractButton):
             gradient.setColorAt(0, color)
             gradient.setColorAt(1, color.darker(150))
             painter.setBrush(QtGui.QBrush(gradient))
-        painter.drawEllipse(w_line / 2, w_line / 2, size - w_line, size - w_line)
+        painter.drawEllipse(
+            QtCore.QRectF(w_line / 2, w_line / 2, size - w_line, size - w_line)
+        )
 
         # glow
         if self.isChecked():
@@ -46,4 +48,4 @@ class LED(QtWidgets.QAbstractButton):
         gradient.setColorAt(0, QtGui.QColor("white"))
         gradient.setColorAt(1, QtGui.QColor("transparent"))
         painter.setBrush(QtGui.QBrush(gradient))
-        painter.drawEllipse(size * 0.2, w_line, size * 0.6, size * 0.5)
+        painter.drawEllipse(QtCore.QRectF(size * 0.2, w_line, size * 0.6, size * 0.5))

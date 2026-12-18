@@ -1,20 +1,20 @@
 import sys
 
-from qtpy.QtWidgets import (
-    QMainWindow,
-    QGridLayout,
-    QPushButton,
-    QWidget,
-    QSizePolicy,
-    QMenuBar,
-)
 from qtpy.QtCore import QSize
+from qtpy.QtWidgets import (
+    QGridLayout,
+    QMainWindow,
+    QMenuBar,
+    QPushButton,
+    QSizePolicy,
+    QWidget,
+)
 
 from bpod_rig.gui.ui.launcher.about_dialog import About
 
 
 class Launcher(QMainWindow):
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("Bpod Launcher")
         self.setFixedSize(QSize(400, 200))
@@ -56,5 +56,5 @@ class Launcher(QMainWindow):
         about_menu.triggered.connect(self.about_dialog.open)  # Launch about dialog
         self.setMenuBar(menubar)
 
-    def __dummy__(self):
+    def __dummy__(self) -> None:
         pass

@@ -1,20 +1,17 @@
 from qtpy.QtWidgets import (
-    QWidget,
     QGridLayout,
     QLineEdit,
     QPushButton,
     QSizePolicy,
     QTextEdit,
+    QWidget,
 )
 
 
 class ModuleWidget(QWidget):
-    """
-    ModuleWidget (inherits from QWidget): Class implements the serial command elements for
-    manually controlling misc. Bpod modules
-    """
+    """Serial command elements for manually controlling misc. Bpod modules."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
 
         self.main_layout = QGridLayout()
@@ -49,6 +46,11 @@ class ModuleWidget(QWidget):
         self.module_output.setObjectName("module_output")
         self.module_output.setReadOnly(True)
         self.module_output.setPlaceholderText(
-            "Rawr, I'm a shark!\n      .            \n\\_____)\\_____\n/--v____ __`<   ><o>\n       )/       \n       '"
+            "Rawr, I'm a shark!\n"
+            "      .            \n"
+            "\\_____)\\_____\n"
+            "/--v____ __`<   ><o>\n"
+            "       )/       \n"
+            "       '"
         )  # https://www.asciiart.eu/animals/fish
         self.main_layout.addWidget(self.module_output, 1, 0, -1, -1)

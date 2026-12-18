@@ -1,10 +1,11 @@
 from qtpy.QtCore import Qt
-from qtpy.QtWidgets import QWidget, QSizePolicy, QLabel, QGridLayout, QFrame
+from qtpy.QtWidgets import QFrame, QGridLayout, QLabel, QSizePolicy, QWidget
+
 from bpod_rig.gui.ui.console.components.LED import LED
 
 
 class StateMachineWidget(QWidget):
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
 
         self.num_ports: int = 8
@@ -77,12 +78,12 @@ class StateMachineWidget(QWidget):
 
 
 class BehaviorPortControls(QGridLayout):
-    def __init__(self, num_ports):
+    def __init__(self, num_ports: int) -> None:
         super().__init__()
         self.num_ports = num_ports
         self.populate_ports()
 
-    def populate_ports(self):
+    def populate_ports(self) -> None:
         _layouts = []
 
         _blank = QLabel()
@@ -99,13 +100,13 @@ class BehaviorPortControls(QGridLayout):
         )
         self.addWidget(_valve_controls_label, 1, 0, 1, 1)
 
-        _LED_label = QLabel()
-        _LED_label.setText("LED")
-        _LED_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        _LED_label.setSizePolicy(
+        _led_label = QLabel()
+        _led_label.setText("LED")
+        _led_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        _led_label.setSizePolicy(
             QSizePolicy.Policy.Maximum, QSizePolicy.Policy.MinimumExpanding
         )
-        self.addWidget(_LED_label, 2, 0, 1, 1)
+        self.addWidget(_led_label, 2, 0, 1, 1)
 
         _poke_label = QLabel()
         _poke_label.setText("Poke")
@@ -132,12 +133,12 @@ class BehaviorPortControls(QGridLayout):
             _valve_button.setObjectName(f"valve_{i + 1}")
             self.addWidget(_valve_button, 1, i + 1, 1, 1)
 
-            _LED_button = LED()
-            _LED_button.setSizePolicy(
+            _led_button = LED()
+            _led_button.setSizePolicy(
                 QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Maximum
             )
-            _LED_button.setObjectName(f"LED_{i + 1}")
-            self.addWidget(_LED_button, 2, i + 1, 1, 1)
+            _led_button.setObjectName(f"LED_{i + 1}")
+            self.addWidget(_led_button, 2, i + 1, 1, 1)
 
             _poke_button = LED()
             _poke_button.setSizePolicy(
@@ -148,7 +149,7 @@ class BehaviorPortControls(QGridLayout):
 
 
 class IOControls(QGridLayout):
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
 
         self.input_1_label = QLabel()
@@ -213,7 +214,7 @@ class IOControls(QGridLayout):
 
 
 class WireControls(QGridLayout):
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
 
         self.wire_in_1_label = QLabel()

@@ -1,37 +1,38 @@
-from qtpy.QtCore import Qt, QSize
+import logging
+
+from qtpy.QtCore import QSize, Qt
 from qtpy.QtWidgets import (
     QDockWidget,
-    QWidget,
+    QFrame,
     QGridLayout,
     QLabel,
-    QSizePolicy,
-    QFrame,
-    QVBoxLayout,
-    QTabWidget,
     QLayout,
     QPushButton,
+    QSizePolicy,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
 )
+
 from bpod_rig import __version__ as VERSION  # NOQA: N812
-from bpod_rig.gui.ui.console.state_machine_widget import StateMachineWidget
 from bpod_rig.gui.ui.console.module_widget import ModuleWidget
+from bpod_rig.gui.ui.console.state_machine_widget import StateMachineWidget
 
 
 class ManualControlContainer(QDockWidget):
-    def __init__(self):
+    def __init__(self, logger: logging.Logger | None = None) -> None:
         super().__init__()
-        self.mc_widget = ManualControl()
+        self.mc_widget = ManualControl(logger)
         self.setWidget(self.mc_widget)
         self.setFloating(True)
 
 
 class ManualControl(QWidget):
-    """
-    ManualControl Widget: UI element that contains the manual controls for the Bpod's IO
-    """
+    """ManualControl widget containing the manual controls for the Bpod's IO."""
 
-    def __init__(self, logger):
+    def __init__(self, logger: logging.Logger | None = None) -> None:
         super().__init__()
-        self.main_logger = logger
+        self.main_logger = logger or logging.getLogger(__name__)
 
         self.setWindowTitle("Manual Control")
         self.main_layout = QGridLayout()
@@ -86,36 +87,44 @@ class ManualControl(QWidget):
         horizontal_policy: QSizePolicy.Policy,
         vertical_policy: QSizePolicy.Policy,
     ) -> None:
-        """
+        """Apply a size policy to all widgets in a QLayout.
+
         Iterates over widgets in the provided QLayout and calls **setSizePolicy** on
         each widget using the horizontal_policy and vertical_policy parameters.
+
         :param layout: QLayout
         :param horizontal_policy: QSizePolicy.Policy
         :param vertical_policy: QSizePolicy.Policy
         """
         for i in range(layout.count()):
-            layout.itemAt(i).widget().setSizePolicy(horizontal_policy, vertical_policy)
+            item = layout.itemAt(i)
+            if item is not None and (widget := item.widget()) is not None:
+                widget.setSizePolicy(horizontal_policy, vertical_policy)
 
     @staticmethod
     def apply_max_width_to_layout(layout: QLayout, max_width: int) -> None:
-        """
-        Iterates over the widgets in the provided QLayout and calls **setMaximumWidth** on
-        each widget using the max_width parameter.
+        """Apply a maximum width to all widgets in a QLayout.
+
+        Iterates over the widgets in the provided QLayout and calls
+        **setMaximumWidth** on each widget using the max_width parameter.
 
         :param layout: QLayout
         :param max_width: int
         """
         for i in range(layout.count()):
-            layout.itemAt(i).widget().setMaximumWidth(max_width)
+            item = layout.itemAt(i)
+            if item is not None and (widget := item.widget()) is not None:
+                widget.setMaximumWidth(max_width)
 
 
 class LiveInfoColumn(QVBoxLayout):
-    """
-    LiveInfoColumn (inherits from QVBoxLayout): Class holds the live information display components that
-    populate the leftmost column in the ManualControl UI
+    """Live information display column for the ManualControl UI.
+
+    Inherits from QVBoxLayout and holds the live information display components that
+    populate the leftmost column in the ManualControl UI.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         # Header
         self.live_info_header = QLabel()
@@ -192,12 +201,13 @@ class LiveInfoColumn(QVBoxLayout):
 
 
 class ControlsColumn(QVBoxLayout):
-    """
-    ControlsColumn (inherits from QVBoxLayout): Class holds misc. QButtons and labels for menu items
-    in addition to session start/stop
+    """Controls column for menu items and session start/stop.
+
+    Inherits from QVBoxLayout and holds misc. QButtons and labels for menu items
+    in addition to session start/stop.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
 
         # Config Controls Header
