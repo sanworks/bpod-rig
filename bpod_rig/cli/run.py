@@ -6,7 +6,7 @@ from rich import print  # noqa: A004
 from bpod_rig.config import get_settings
 from bpod_rig.log import BpodLogger, get_logger
 from bpod_rig.protocols.manager import resolve_protocol
-from bpod_rig.protocols.runner import run_protocol
+from bpod_rig.protocols.runner import start_protocol
 from bpod_rig.session import (
     SessionConfig,
     SessionError,
@@ -64,11 +64,12 @@ def run(
         raise typer.Exit(code=1) from e
 
     logger.info("Running protocol %s, session folder %s", protocol_path, session_dir)
-    returncode = run_protocol(
+    returncode = start_protocol(
         protocol_path,
         port=port,
         serial_number=serial_number,
         session_dir=session_dir,
         protocol_args=protocol_args,
     )
+    # TODO: so we need a way to actually stop a protocol...
     raise typer.Exit(code=returncode)

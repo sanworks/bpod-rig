@@ -13,7 +13,7 @@ import bpod_rig.cli.run as run_cli
 from bpod_rig.protocols.runner import (
     build_bpod_env,
     build_command,
-    run_protocol,
+    start_protocol,
 )
 from bpod_rig.session import (
     ENV_PORT,
@@ -97,7 +97,7 @@ class TestRunProtocol:
             f"open({str(out)!r}, 'w').write('|'.join(vals))\n"
             "sys.exit(3)\n"
         )
-        code = run_protocol(
+        code = start_protocol(
             script, port="COM9", serial_number=77, protocol_args="--a 'b c'"
         )
         assert code == 3
@@ -113,7 +113,7 @@ class TestRunProtocol:
             return Mock(returncode=0)
 
         monkeypatch.setattr(subprocess, "run", fake_run)
-        run_protocol(Path("p.py"), port="COM1")
+        start_protocol(Path("p.py"), port="COM1")
         assert calls["cmd"] == [sys.executable, "p.py"]
         assert calls["env"][ENV_PORT] == "COM1"
 
@@ -132,11 +132,11 @@ class TestRunCommand:
         self._patch_settings(monkeypatch, protocol_dir, tmp_path / "data")
         seen: dict = {}
 
-        def fake_run_protocol(path: Path, **kwargs: object) -> int:
+        def fake_start_protocol(path: Path, **kwargs: object) -> int:
             seen.update(path=path, **kwargs)
             return 5
 
-        monkeypatch.setattr(run_cli, "run_protocol", fake_run_protocol)
+        monkeypatch.setattr(run_cli, "start_protocol", fake_start_protocol)
         result = CliRunner().invoke(
             cli.app,
             ["run", "myprotocol", "subj", "--port", "COM3", "--serial-number", "12"],
@@ -162,7 +162,7 @@ class TestRunCommand:
     ) -> None:
         self._patch_settings(monkeypatch, protocol_dir, tmp_path / "data")
         run = Mock()
-        monkeypatch.setattr(run_cli, "run_protocol", run)
+        monkeypatch.setattr(run_cli, "start_protocol", run)
         result = CliRunner().invoke(cli.app, ["run", "myprotocol", "../evil"])
         assert result.exit_code == 1
         run.assert_not_called()
@@ -198,5 +198,5 @@ class TestSessionHandoff:
         session_dir = create_session_folder(
             tmp_path / "session", SessionConfig.new(protocol, "subj1")
         )
-        assert run_protocol(protocol, session_dir=session_dir) == 0
+        assert start_protocol(protocol, session_dir=session_dir) == 0
         assert out.read_text() == "subj1|myprotocol"
