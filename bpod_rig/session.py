@@ -17,6 +17,9 @@ from pydantic import BaseModel, Field
 from bpod_rig import __version__
 from bpod_rig.defaults import SESSION_TIME_FORMAT
 from bpod_rig.IO import json_handler
+from bpod_rig.log import get_logger
+
+logger = get_logger(__name__)
 
 # Environment variable holding the path of the session folder of a protocol process.
 ENV_SESSION_DIR = "BPOD_RIG_SESSION_DIR"
@@ -320,12 +323,14 @@ def start_bpod_session(
                 "Start the protocol with `bpod run`."
             )
         session_dir = Path(env_value)
+        logger.debug("Session folder from %s: %s", ENV_SESSION_DIR, session_dir)
     config_dir = session_dir / CONFIG_DIR_NAME
     config = SessionConfig.model_validate_json(
         json_handler.read_json(config_dir / SESSION_FILE_NAME)
     )
     if bpod is None:
         # after the config is read, so a bad session folder fails before connecting
+        logger.debug("No Bpod given: connecting to Bpod() with default arguments.")
         bpod = Bpod()
     json_handler.write_json(
         MachineInfo.collect(bpod).model_dump_json(indent=2), config_dir, "machine"
