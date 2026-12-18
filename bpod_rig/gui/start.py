@@ -2,7 +2,7 @@ import sys
 import logging
 from pathlib import Path
 from qtpy import QtWidgets
-from bpod_gui.ui.console import ManualControl
+from bpod_rig.gui.ui.console import ManualControl
 
 logging.basicConfig()
 main_logger = logging.getLogger()

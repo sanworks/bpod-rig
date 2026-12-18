@@ -11,9 +11,9 @@ from qtpy.QtWidgets import (
     QLayout,
     QPushButton,
 )
-from bpod_gui import __version__ as VERSION  # NOQA: N812
-from bpod_gui.ui.console.state_machine_widget import StateMachineWidget
-from bpod_gui.ui.console.module_widget import ModuleWidget
+from bpod_rig import __version__ as VERSION  # NOQA: N812
+from bpod_rig.gui.ui.console.state_machine_widget import StateMachineWidget
+from bpod_rig.gui.ui.console.module_widget import ModuleWidget
 
 
 class ManualControlContainer(QDockWidget):

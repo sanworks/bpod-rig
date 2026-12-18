@@ -1,6 +1,6 @@
 from qtpy.QtCore import Qt
 from qtpy.QtWidgets import QWidget, QSizePolicy, QLabel, QGridLayout, QFrame
-from bpod_gui.ui.console.components.LED import LED
+from bpod_rig.gui.ui.console.components.LED import LED
 
 
 class StateMachineWidget(QWidget):
