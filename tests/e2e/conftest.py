@@ -13,7 +13,7 @@ so it only runs with ``--runhardware``:
 
 import logging
 import shutil
-from collections.abc import Sequence
+from collections.abc import Generator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -113,11 +113,22 @@ class TestRig:
 
     Examples
     --------
-    ::
+    One run per test::
 
         def test_protocol(rig: TestRig):
             protocol = rig.add_example_protocol("example_2afc_light")
             run = rig.run(protocol, "mouse01")
+
+    One run shared by the tests of a class, each checking one thing::
+
+        class TestProtocol:
+            @pytest.fixture(scope="class")
+            @classmethod
+            def run(cls, rig: TestRig) -> ProtocolRun:
+                return rig.run(rig.add_example_protocol("example_2afc_light"), "m1")
+
+            def test_exits_cleanly(self, run: ProtocolRun):
+                assert run.exit_code == 0, run.output
     """
 
     __test__ = False  # not a test class, though imported into test modules
@@ -211,28 +222,30 @@ class TestRig:
         )
 
 
-@pytest.fixture
+@pytest.fixture(scope="class")
 def rig(
-    request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> TestRig:
+    request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory
+) -> Generator[TestRig, None, None]:
     """A Bpod system initialized as by ``bpod init``, in place of the machine's."""
     serial_number: str | None = request.config.getoption("--serial-number")
     serial_number = None if serial_number == "None" else serial_number
     port: str | None = request.config.getoption("--port")
     port = None if port == "None" else port
 
-    # The machine-wide config that says where the Bpod folder is.
-    system_config_dir = tmp_path / "system"
-    system_config_file = system_config_dir / "config.json"
-    monkeypatch.setattr(startup, "SYSTEM_CONFIG_DIR", system_config_dir)
-    monkeypatch.setattr(startup, "SYSTEM_CONFIG_FILE", system_config_file)
-    monkeypatch.setattr(bpod_rig.config, "SYSTEM_CONFIG_FILE", system_config_file)
+    base_dir = tmp_path_factory.mktemp("rig")
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        # The machine-wide config that says where the Bpod folder is.
+        system_config_dir = base_dir / "system"
+        system_config_file = system_config_dir / "config.json"
+        monkeypatch.setattr(startup, "SYSTEM_CONFIG_DIR", system_config_dir)
+        monkeypatch.setattr(startup, "SYSTEM_CONFIG_FILE", system_config_file)
+        monkeypatch.setattr(bpod_rig.config, "SYSTEM_CONFIG_FILE", system_config_file)
 
-    result = startup.initialize_bpod_system(
-        choices=_InitChoices(tmp_path / "Bpod"),
-        default_bpod_path=tmp_path / "Bpod",
-        logger=_InitLogger(),
-    )
-    assert result.state == startup.InitState.COMPLETED, result.message
+        result = startup.initialize_bpod_system(
+            choices=_InitChoices(base_dir / "Bpod"),
+            default_bpod_path=base_dir / "Bpod",
+            logger=_InitLogger(),
+        )
+        assert result.state == startup.InitState.COMPLETED, result.message
 
-    return TestRig(get_settings(), port, serial_number)
+        yield TestRig(get_settings(), port, serial_number)
