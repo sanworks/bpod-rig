@@ -76,7 +76,7 @@ class TestModelWithMetadata:
 
         model.update_modification_time()
 
-        assert isinstance(model.metadata.modified_datetime, datetime.datetime)
+        assert isinstance(model.metadata.modified_datetime, dt.datetime)
 
 
 class BpodPathsDict(TypedDict):
@@ -227,5 +227,5 @@ class TestSystemSettingsModel:
 
         settings.update_modification_time()
 
-        assert isinstance(settings.metadata.modified_datetime, datetime.datetime)
-        assert isinstance(settings.paths.metadata.modified_datetime, datetime.datetime)
+        assert isinstance(settings.metadata.modified_datetime, dt.datetime)
+        assert isinstance(settings.paths.metadata.modified_datetime, dt.datetime)

@@ -15,8 +15,8 @@ SUBJECT = "mouse01"
 class TestExampleProtocol:
     @pytest.fixture(scope="class")
     @classmethod
-    def protocol(cls, rig: TestRig) -> str:
-        return rig.add_example_protocol("example_2afc_light")
+    def protocol(cls) -> str:
+        return "example_2afc_light"  # installed by bpod init
 
     @pytest.fixture(scope="class")
     @classmethod

@@ -21,8 +21,7 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-import bpod_rig.config
-from bpod_rig import examples
+from bpod_rig import defaults
 from bpod_rig.cli import run as run_cli
 from bpod_rig.config import get_settings, startup
 from bpod_rig.config.system_settings import SystemSettings
@@ -36,7 +35,6 @@ from bpod_rig.session import (
     subject_dir,
 )
 
-EXAMPLE_PROTOCOL_DIR = Path(examples.__path__[0]) / "protocols"
 TEST_PROTOCOL_DIR = Path(__file__).parent / "protocols"
 
 
@@ -55,8 +53,11 @@ class _InitChoices(startup.StartupChoiceProtocol):
     def __init__(self, bpod_path: Path) -> None:
         self.bpod_path = bpod_path
 
-    def choose_override_path_first_init(self, default_path: Path) -> Path:
+    def choose_override_path(self, default_path: Path) -> Path:
         return self.bpod_path
+
+    def choose_reuse_bpod_paths(self, existing_path: Path) -> bool:
+        return True
 
     def choose_reinitialize_invalid_system_config(self, invalid_path: Path) -> bool:
         return True
@@ -113,11 +114,10 @@ class TestRig:
 
     Examples
     --------
-    One run per test::
+    One run per test, of an example protocol (``bpod init`` installs them)::
 
         def test_protocol(rig: TestRig):
-            protocol = rig.add_example_protocol("example_2afc_light")
-            run = rig.run(protocol, "mouse01")
+            run = rig.run("example_2afc_light", "mouse01")
 
     One run shared by the tests of a class, each checking one thing::
 
@@ -125,7 +125,7 @@ class TestRig:
             @pytest.fixture(scope="class")
             @classmethod
             def run(cls, rig: TestRig) -> ProtocolRun:
-                return rig.run(rig.add_example_protocol("example_2afc_light"), "m1")
+                return rig.run(rig.add_test_protocol("e2e_state_machine"), "m1")
 
             def test_exits_cleanly(self, run: ProtocolRun):
                 assert run.exit_code == 0, run.output
@@ -165,10 +165,6 @@ class TestRig:
             ignore=shutil.ignore_patterns("__pycache__"),
         )
         return source.name
-
-    def add_example_protocol(self, name: str) -> str:
-        """Copy one of bpod-rig's example protocols into the protocol directory."""
-        return self.add_protocol(EXAMPLE_PROTOCOL_DIR / name)
 
     def add_test_protocol(self, name: str) -> str:
         """Copy a protocol from ``tests/e2e/protocols`` into the protocol directory."""
@@ -234,17 +230,15 @@ def rig(
 
     base_dir = tmp_path_factory.mktemp("rig")
     with pytest.MonkeyPatch.context() as monkeypatch:
-        # The machine-wide config that says where the Bpod folder is.
-        system_config_dir = base_dir / "system"
-        system_config_file = system_config_dir / "config.json"
-        monkeypatch.setattr(startup, "SYSTEM_CONFIG_DIR", system_config_dir)
-        monkeypatch.setattr(startup, "SYSTEM_CONFIG_FILE", system_config_file)
-        monkeypatch.setattr(bpod_rig.config, "SYSTEM_CONFIG_FILE", system_config_file)
+        # The installation's config, which says where the Bpod folder is. It lives
+        # next to the virtual environment, so it is moved out of this checkout.
+        system_dir = base_dir / "system"
+        system_dir.mkdir()
+        monkeypatch.setattr(defaults, "SYSTEM_DIR", system_dir)
+        monkeypatch.setattr(defaults, "SYSTEM_CONFIG_FILE", system_dir / "config.json")
 
         result = startup.initialize_bpod_system(
-            choices=_InitChoices(base_dir / "Bpod"),
-            default_bpod_path=base_dir / "Bpod",
-            logger=_InitLogger(),
+            choices=_InitChoices(base_dir / "Bpod"), logger=_InitLogger()
         )
         assert result.state == startup.InitState.COMPLETED, result.message
 
