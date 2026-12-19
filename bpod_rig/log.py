@@ -1,6 +1,6 @@
 import atexit
 import contextlib
-import datetime
+import datetime as dt
 import logging
 import shutil
 import tempfile
@@ -172,7 +172,7 @@ class DynamicFileHandler(logging.FileHandler):
         self.logger.debug("Closing temp file stream")
 
     def _generate_filename(self) -> None:
-        current_dt = datetime.datetime.now().strftime(TIME_FORMAT)
+        current_dt = dt.datetime.now().strftime(TIME_FORMAT)
         self.new_filename = f"{LOGFILE_PREFIX}-{current_dt}.log"
         if self.logger is not None:
             self.logger.debug("New logfile path set to: %s", self.new_filename)

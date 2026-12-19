@@ -19,6 +19,8 @@ SYSTEM_DIR = BPOD_RIG_PYTHON.parent
 SYSTEM_CONFIG_FILE = SYSTEM_DIR / "config.json"
 DEFAULT_BPOD_PATH = platformdirs.user_documents_path() / DEFAULT_DIR_NAME
 
+SESSION_TIME_FORMAT = "%Y%m%dT%H%M%S"
+
 # Logging
 TIME_FORMAT = "%Y-%m-%d-%H-%M-%S"
 LOGFILE_PREFIX = "bpod"
