@@ -9,7 +9,7 @@ import sys
 from bpod_core.bpod import Bpod
 from bpod_core.fsm import StateMachine
 
-from bpod_rig.session import start_bpod_session
+from bpod_rig.session import BpodSession
 
 TRIAL_DATA_FILE = "trials.parquet"
 
@@ -23,7 +23,7 @@ def build_state_machine() -> StateMachine:
 
 def main(n_trials: int) -> None:
     with Bpod() as bpod:
-        session = start_bpod_session(bpod)
+        session = BpodSession(bpod)
         fsm = build_state_machine()
         for _ in range(n_trials):
             bpod.run(fsm)

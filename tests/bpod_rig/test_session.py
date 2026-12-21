@@ -18,7 +18,6 @@ from bpod_rig.session import (
     create_session_folder,
     session_dir_for,
     session_name,
-    start_bpod_session,
     subject_dir,
     validate_subject,
 )
@@ -119,7 +118,7 @@ class TestCreateSession:
             data / "stage1" / "subject-123" / "subject-123_stage1_20261212T145734"
         )
         assert (session_dir / "config" / "session.json").is_file()
-        # machine.json needs the connected Bpod: written by start_bpod_session
+        # machine.json needs the connected Bpod: written by BpodSession
         assert not (session_dir / "config" / "machine.json").exists()
 
     def test_folder_can_be_anywhere(self, tmp_path: Path, protocol_file: Path) -> None:
@@ -152,11 +151,17 @@ class TestCreateSession:
         assert session_dir.parent.name == subject
 
 
-class TestStartSession:
-    def test_roundtrip(self, tmp_path: Path, protocol_file: Path, bpod: Mock) -> None:
+class TestBpodSession:
+    def test_roundtrip(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        protocol_file: Path,
+        bpod: Mock,
+    ) -> None:
         session_dir = make_session(tmp_path, protocol_file, port="COM3")
-        session = start_bpod_session(bpod, _overrides={"session_dir": session_dir})
-        assert isinstance(session, BpodSession)
+        monkeypatch.setenv(ENV_SESSION_DIR, str(session_dir))
+        session = BpodSession(bpod)
         assert session.session_dir == session_dir
         assert session.config_dir == session_dir / "config"
         assert session.bpod is bpod
@@ -174,9 +179,10 @@ class TestStartSession:
         bpod: Mock,
     ) -> None:
         session_dir = make_session(tmp_path, protocol_file)
+        monkeypatch.setenv(ENV_SESSION_DIR, str(session_dir))
         bpod_class = Mock(return_value=bpod)
         monkeypatch.setattr(session_module, "Bpod", bpod_class)
-        session = start_bpod_session(_overrides={"session_dir": session_dir})
+        session = BpodSession()
         bpod_class.assert_called_once_with()
         assert session.bpod is bpod
         assert (session_dir / "config" / "machine.json").is_file()
@@ -186,15 +192,21 @@ class TestStartSession:
     ) -> None:
         bpod_class = Mock()
         monkeypatch.setattr(session_module, "Bpod", bpod_class)
+        monkeypatch.setenv(ENV_SESSION_DIR, str(tmp_path))
         with pytest.raises(FileNotFoundError):
-            start_bpod_session(_overrides={"session_dir": tmp_path})
+            BpodSession()
         bpod_class.assert_not_called()
 
     def test_writes_machine_json(
-        self, tmp_path: Path, protocol_file: Path, bpod: Mock
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        protocol_file: Path,
+        bpod: Mock,
     ) -> None:
         session_dir = make_session(tmp_path, protocol_file)
-        start_bpod_session(bpod, _overrides={"session_dir": session_dir})
+        monkeypatch.setenv(ENV_SESSION_DIR, str(session_dir))
+        BpodSession(bpod)
         raw = (session_dir / "config" / "machine.json").read_text()
         info = MachineInfo.model_validate_json(raw)
         assert info == MachineInfo.collect(bpod)
@@ -210,29 +222,32 @@ class TestStartSession:
     ) -> None:
         session_dir = make_session(tmp_path, protocol_file)
         monkeypatch.setenv(ENV_SESSION_DIR, str(session_dir))
-        assert start_bpod_session(bpod).config.subject == "s1"
+        assert BpodSession(bpod).config.subject == "s1"
 
     def test_loading_does_not_revalidate_subject(
-        self, tmp_path: Path, protocol_file: Path, bpod: Mock
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        protocol_file: Path,
+        bpod: Mock,
     ) -> None:
         """An old session stays loadable if the subject rules change later."""
         session_dir = make_session(tmp_path, protocol_file)
+        monkeypatch.setenv(ENV_SESSION_DIR, str(session_dir))
         config_file = session_dir / "config" / "session.json"
         config_file.write_text(config_file.read_text().replace('"s1"', '"odd subject"'))
-        assert (
-            start_bpod_session(
-                bpod, _overrides={"session_dir": session_dir}
-            ).config.subject
-            == "odd subject"
-        )
+        assert BpodSession(bpod).config.subject == "odd subject"
 
     def test_unset_env_var_raises(
         self, monkeypatch: pytest.MonkeyPatch, bpod: Mock
     ) -> None:
         monkeypatch.delenv(ENV_SESSION_DIR, raising=False)
         with pytest.raises(SessionError, match=ENV_SESSION_DIR):
-            start_bpod_session(bpod)
+            BpodSession(bpod)
 
-    def test_missing_config_raises(self, tmp_path: Path, bpod: Mock) -> None:
+    def test_missing_config_raises(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, bpod: Mock
+    ) -> None:
+        monkeypatch.setenv(ENV_SESSION_DIR, str(tmp_path))
         with pytest.raises(FileNotFoundError):
-            start_bpod_session(bpod, _overrides={"session_dir": tmp_path})
+            BpodSession(bpod)

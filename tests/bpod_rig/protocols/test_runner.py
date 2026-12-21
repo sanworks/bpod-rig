@@ -19,8 +19,7 @@ from bpod_rig.session import (
     ENV_PORT,
     ENV_SERIAL_NUMBER,
     ENV_SESSION_DIR,
-    SessionOverrides,
-    start_bpod_session,
+    BpodSession,
 )
 
 
@@ -147,10 +146,8 @@ class TestRunCommand:
         assert seen["serial_number"] == 12
 
         # the protocol is handed a session folder holding its config
-        session = start_bpod_session(
-            Mock(spec=Bpod, port="COM3", serial_number="12"),
-            _overrides=SessionOverrides(session_dir=seen["session_dir"]),
-        )
+        monkeypatch.setenv(ENV_SESSION_DIR, str(seen["session_dir"]))
+        session = BpodSession(Mock(spec=Bpod, port="COM3", serial_number="12"))
         assert session.config.protocol == "myprotocol"
         assert session.config.subject == "subj"
         assert session.config.port == "COM3"
@@ -190,9 +187,9 @@ class TestSessionHandoff:
         out = tmp_path / "out.txt"
         protocol.write_text(
             "from types import SimpleNamespace\n"
-            "from bpod_rig.session import start_bpod_session\n"
+            "from bpod_rig.session import BpodSession\n"
             "bpod = SimpleNamespace(port='COM3', serial_number='12')\n"
-            "c = start_bpod_session(bpod).config\n"
+            "c = BpodSession(bpod).config\n"
             f"open({str(out)!r}, 'w').write(c.subject + '|' + c.protocol)\n"
         )
         session_dir = create_session_folder(

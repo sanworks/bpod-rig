@@ -7,9 +7,8 @@ import platform
 import re
 import socket
 import sys
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, TypedDict
+from typing import Annotated, Final
 
 from bpod_core.bpod import Bpod
 from pydantic import BaseModel, Field
@@ -226,30 +225,83 @@ def create_session_folder(session_dir: Path, config: SessionConfig) -> Path:
     return session_dir
 
 
-@dataclass(frozen=True)
 class BpodSession:
     """The session of a running protocol.
 
-    Returned by :func:`start_bpod_session`: protocols shouldn't construct it themselves.
+    Create it once near the top of a protocol. It loads the session configuration
+    that ``bpod run`` wrote to the session folder, connects to the Bpod if one is
+    not given, and records details of the machine and Bpod in
+    ``config/machine.json``.
+
+    The session folder is found through ``BPOD_RIG_SESSION_DIR``, which ``bpod run``
+    sets, so a protocol can only create a session when launched with ``bpod run``.
+
+    Parameters
+    ----------
+    bpod
+        The Bpod the protocol runs on. If omitted, ``Bpod()`` is called with its
+        default arguments. Either way, the port and serial number given to
+        ``bpod run`` take priority over those the protocol passes to ``Bpod()``.
+
+    Raises
+    ------
+    SessionError
+        If ``BPOD_RIG_SESSION_DIR`` is not set, i.e. the protocol was not started
+        with ``bpod run``.
+    FileNotFoundError
+        If the session folder has no ``config/session.json``.
+    pydantic.ValidationError
+        If ``config/session.json`` is not a valid session configuration.
+
+    Examples
+    --------
+    >>> from bpod_core.bpod import Bpod
+    >>> from bpod_rig.session import BpodSession
+    >>> bpod = Bpod()
+    >>> session = BpodSession(bpod)
+    >>> session.config.subject
+    'mouse01'
     """
 
-    session_dir: Path
+    session_dir: Final[Path]
     """The session folder, which holds everything recorded for this session."""
 
-    config: SessionConfig
+    config: Final[SessionConfig]
     """The configuration loaded from ``config/session.json``.
 
     Includes the protocol, subject and start time.
     """
 
-    bpod: Bpod
+    bpod: Final[Bpod]
     """The connected Bpod the protocol is running on."""
 
-    def __post_init__(self) -> None:
-        if not self.session_dir.exists():
-            raise SessionError(f"Session folder {self.session_dir} does not exist.")
-        if not self.session_dir.is_dir():
-            raise SessionError(f"Session folder {self.session_dir} is not a directory.")
+    def __init__(self, bpod: Bpod | None = None) -> None:
+        env_value = os.environ.get(ENV_SESSION_DIR)  # set prior to protocol launch
+        if not env_value:
+            raise SessionError(
+                f"No session folder: {ENV_SESSION_DIR} is not set. "
+                "Start the protocol with `bpod run`."
+            )
+        session_dir = Path(env_value)
+        if not session_dir.is_dir():
+            raise SessionError(
+                f"Session folder {session_dir} does not exist or is not a directory."
+            )
+        logger.debug("Session folder from %s: %s", ENV_SESSION_DIR, session_dir)
+        config_dir = session_dir / CONFIG_DIR_NAME
+        config = SessionConfig.model_validate_json(
+            json_handler.read_json(config_dir / SESSION_FILE_NAME)
+        )
+        if bpod is None:
+            # after the config is read, so a bad session folder fails before connecting
+            logger.debug("No Bpod given: connecting to Bpod() with default arguments.")
+            bpod = Bpod()
+        json_handler.write_json(
+            MachineInfo.collect(bpod).model_dump_json(indent=2), config_dir, "machine"
+        )
+        self.session_dir = session_dir
+        self.config = config
+        self.bpod = bpod
 
     @property
     def config_dir(self) -> Path:
@@ -280,90 +332,3 @@ class BpodSession:
         # This is a private method because I expect the plugin to be:
         # myplugin = MyPlugin(session)
         raise NotImplementedError("Plugin registration not yet implemented.")
-
-
-class SessionOverrides(TypedDict, total=False):
-    """Internals of a session that ``bpod run`` fills in and tests may replace.
-
-    Protocols should not need these; build the dict yourself only if you are
-    deliberately overriding something.
-    """
-
-    session_dir: Path
-    """The session folder, instead of the one named by ``BPOD_RIG_SESSION_DIR``."""
-
-
-def start_bpod_session(
-    bpod: Bpod | None = None, *, _overrides: SessionOverrides | None = None
-) -> BpodSession:
-    """Start the session of the running protocol.
-
-    Call this once near the top of a protocol. It loads the session configuration
-    that ``bpod run`` wrote to the session folder, connects to the Bpod if one is
-    not given, and records details of the machine and Bpod in
-    ``config/machine.json``.
-
-    The session folder is found through ``BPOD_RIG_SESSION_DIR``, which ``bpod run``
-    sets, so a protocol can only start a session when launched with ``bpod run``.
-
-    Parameters
-    ----------
-    bpod
-        The Bpod the protocol runs on. If omitted, ``Bpod()`` is called with its
-        default arguments. Either way, the port and serial number given to
-        ``bpod run`` take priority over those the protocol passes to ``Bpod()``.
-    _overrides
-        Internal; replaces parts of the session that ``bpod run`` normally provides,
-        mainly for tests. See :class:`SessionOverrides`.
-
-    Returns
-    -------
-        The session, holding its folder, configuration and Bpod.
-
-    Raises
-    ------
-    SessionError
-        If ``BPOD_RIG_SESSION_DIR`` is not set, i.e. the protocol was not started
-        with ``bpod run``.
-    FileNotFoundError
-        If the session folder has no ``config/session.json``.
-    pydantic.ValidationError
-        If ``config/session.json`` is not a valid session configuration.
-
-    Examples
-    --------
-    >>> from bpod_core.bpod import Bpod
-    >>> from bpod_rig.session import start_bpod_session
-    >>> bpod = Bpod()
-    >>> session = start_bpod_session(bpod)
-    >>> session.config.subject
-    'mouse01'
-    """
-    overrides = _overrides or {}
-    session_dir = overrides.get("session_dir")
-    if session_dir is None:
-        # this is set prior to hand-off of the protocol process
-        env_value = os.environ.get(ENV_SESSION_DIR)
-        if not env_value:
-            raise SessionError(
-                f"No session folder: {ENV_SESSION_DIR} is not set. "
-                "Start the protocol with `bpod run`."
-            )
-        session_dir = Path(env_value)
-        logger.debug("Session folder from %s: %s", ENV_SESSION_DIR, session_dir)
-    config_dir = session_dir / CONFIG_DIR_NAME
-    config = SessionConfig.model_validate_json(
-        json_handler.read_json(config_dir / SESSION_FILE_NAME)
-    )
-    if bpod is None:
-        # after the config is read, so a bad session folder fails before connecting
-        logger.debug("No Bpod given: connecting to Bpod() with default arguments.")
-        bpod = Bpod()
-    json_handler.write_json(
-        MachineInfo.collect(bpod).model_dump_json(indent=2), config_dir, "machine"
-    )
-    return BpodSession(
-        session_dir=session_dir,
-        config=config,
-        bpod=bpod,
-    )
