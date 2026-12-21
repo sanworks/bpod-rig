@@ -1,0 +1,93 @@
+"""Launch protocol scripts as subprocesses."""
+
+import os
+import shlex
+import subprocess
+import sys
+from collections.abc import Mapping
+from pathlib import Path
+
+from bpod_rig.session import ENV_PORT, ENV_SERIAL_NUMBER, ENV_SESSION_DIR
+
+
+def build_bpod_env(
+    port: str | None = None,
+    serial_number: int | str | None = None,
+    base_env: Mapping[str, str] | None = None,
+    session_dir: Path | None = None,
+) -> dict[str, str]:
+    """Build the environment for a protocol process.
+
+    Environment variables are used as parameters to set the Bpod object
+    and the session structure.
+
+    Parameters
+    ----------
+    port
+        Serial port of the Bpod.
+    serial_number
+        Serial number of the Bpod.
+    base_env
+        Environment to extend. Defaults to the current process' environment.
+    session_dir
+        Session folder.
+
+    Returns
+    -------
+        A new environment; ``base_env`` is not modified.
+    """
+    env = dict(os.environ if base_env is None else base_env)
+    if port is not None:
+        env[ENV_PORT] = port
+    if serial_number is not None:
+        env[ENV_SERIAL_NUMBER] = str(serial_number)
+    if session_dir is not None:
+        env[ENV_SESSION_DIR] = str(session_dir)
+    return env
+
+
+def build_command(protocol_path: Path, protocol_args: str | None = None) -> list[str]:
+    """Build the command line that runs a protocol with the current interpreter."""
+    return [
+        sys.executable,
+        str(protocol_path),
+        *shlex.split(protocol_args or ""),  # split into an argv ready list
+    ]
+
+
+def start_protocol(
+    protocol_path: Path,
+    *,
+    port: str | None = None,
+    serial_number: int | str | None = None,
+    session_dir: Path | None = None,
+    protocol_args: str | None = None,
+) -> int:
+    """Run a protocol in a subprocess and wait for it to finish.
+
+    Parameters
+    ----------
+    protocol_path
+        Path to the protocol file.
+    port
+        Serial port of the Bpod.
+    serial_number
+        Serial number of the Bpod.
+    session_dir
+        Session folder.
+    protocol_args
+        Additional arguments to pass to the protocol script. Will be split into a list
+        using :func:`shlex.split`.
+
+    Returns
+    -------
+        The protocol's exit code.
+    """
+    # bpod-core's QBpod will eventually be used here
+    # It will also be launched with args and env vars
+    result = subprocess.run(  # noqa: S603
+        build_command(protocol_path, protocol_args),
+        env=build_bpod_env(port, serial_number, session_dir=session_dir),
+        check=False,
+    )
+    return result.returncode

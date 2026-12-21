@@ -82,3 +82,32 @@ class ProtocolManager:
                 f"(e.g., 'subfolder/{protocol_name}')"
             )
         return matches[0]
+
+
+def resolve_protocol(protocol: str, protocol_dir: Path) -> Path:
+    """Resolve a protocol name or path to a protocol file.
+
+    Parameters
+    ----------
+    protocol
+        Path to a ``.py`` file, or the name of a protocol in the protocol directory
+        (see :meth:`ProtocolManager.find_protocol_file`).
+    protocol_dir
+        The protocol directory. Only searched when ``protocol`` is not a path to a
+        file.
+
+    Returns
+    -------
+        The protocol file.
+
+    Raises
+    ------
+    FileNotFoundError
+        If no matching protocol is found.
+    ValueError
+        If the name matches multiple protocols.
+    """
+    path = Path(protocol)
+    if path.suffix == ".py" and path.is_file():
+        return path
+    return ProtocolManager(protocol_dir).find_protocol_file(protocol)
