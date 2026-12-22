@@ -11,7 +11,6 @@ from bpod_rig.session import (
     SessionConfig,
     SessionError,
     create_session_folder,
-    session_dir_for,
 )
 
 logger: BpodLogger = get_logger(__name__)
@@ -51,12 +50,7 @@ def run(
         config = SessionConfig.new(
             protocol_path, subject, port=port, serial_number=serial_number
         )
-        session_dir = session_dir_for(
-            get_settings().paths.data_dir,
-            config.protocol,
-            config.subject,
-            config.start_time,
-        )
+        session_dir = config.get_session_dir(get_settings().paths.data_dir)
         create_session_folder(session_dir, config)
     except (SessionError, ValueError, OSError) as e:
         logger.error("Could not create session: %s", e)  # noqa: TRY400

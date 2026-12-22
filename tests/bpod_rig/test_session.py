@@ -16,8 +16,6 @@ from bpod_rig.session import (
     SessionConfig,
     SessionError,
     create_session_folder,
-    session_dir_for,
-    session_name,
 )
 
 NOW = dt.datetime(2026, 12, 12, 14, 57, 34).astimezone()
@@ -43,9 +41,7 @@ def make_session(
     config = SessionConfig.new(
         protocol_file, subject, port=port, serial_number=serial_number, now=NOW
     )
-    session_dir = session_dir_for(
-        data_dir, config.protocol, config.subject, config.start_time
-    )
+    session_dir = config.get_session_dir(data_dir)
     return create_session_folder(session_dir, config)
 
 
@@ -60,14 +56,23 @@ def test_env_var_name() -> None:
 
 
 class TestSessionPaths:
-    def test_session_name_format(self) -> None:
+    def test_session_name_format(self, protocol_file: Path) -> None:
+        config = SessionConfig.new(protocol_file, "mouse7", now=NOW)
         # Gen2's name, but keeping the 'T' of datestr(now, 30)
-        assert session_name("mouse7", "stage1", NOW) == "mouse7_stage1_20261212T145734"
+        assert config.session_name == "mouse7_stage1_20261212T145734"
 
-    def test_session_dir_for(self, tmp_path: Path) -> None:
-        assert session_dir_for(tmp_path, "stage1", "mouse7", NOW) == (
+    def test_get_session_dir(self, tmp_path: Path, protocol_file: Path) -> None:
+        config = SessionConfig.new(protocol_file, "mouse7", now=NOW)
+        assert config.get_session_dir(tmp_path) == (
             tmp_path / "stage1" / "mouse7" / "mouse7_stage1_20261212T145734"
         )
+
+    def test_get_session_dir_rejects_unsafe_subject(
+        self, tmp_path: Path, protocol_file: Path
+    ) -> None:
+        config = SessionConfig.new(protocol_file, "../x", now=NOW)
+        with pytest.raises(ValueError, match="Invalid subject"):
+            config.get_session_dir(tmp_path)
 
 
 class TestSessionConfigNew:

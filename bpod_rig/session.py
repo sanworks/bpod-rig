@@ -37,34 +37,6 @@ class SessionError(Exception):
     """A session folder could not be created or found."""
 
 
-def session_name(subject: str, protocol: str, started: dt.datetime) -> str:
-    """Return the name of a session.
-
-    The name follows Bpod_Gen2's data file names, except that the timestamp keeps the
-    ``T`` between date and time (ISO 8601 basic format) where Gen2 uses ``_``.
-
-    Returns
-    -------
-        ``<subject>_<protocol>_<YYYYMMDDTHHMMSS>``, e.g.
-        ``mouse7_stage1_20261212T154631``.
-    """
-    return f"{subject}_{protocol}_{started.strftime(SESSION_TIME_FORMAT)}"
-
-
-def session_dir_for(
-    data_dir: Path, protocol: str, subject: str, started: dt.datetime
-) -> Path:
-    """Return the folder of the session of a subject on a protocol at a given time.
-
-    Returns
-    -------
-        ``<data_dir>/<protocol>/<subject>/<session name>``. The folder is not created.
-    """
-    return subject_dir(data_dir, protocol, subject) / session_name(
-        subject, protocol, started
-    )
-
-
 class SessionConfig(BaseModel):
     """Configuration loaded into every protocol."""
 
@@ -115,6 +87,41 @@ class SessionConfig(BaseModel):
             serial_number=None if serial_number is None else str(serial_number),
         )
 
+    @property
+    def session_name(self) -> str:
+        """The name of the session.
+
+        The name follows Bpod_Gen2's data file names, except that the timestamp keeps
+        the ``T`` between date and time (ISO 8601 basic format) where Gen2 uses ``_``.
+
+        Returns
+        -------
+            ``<subject>_<protocol>_<YYYYMMDDTHHMMSS>``, e.g.
+            ``mouse7_stage1_20261212T154631``.
+        """
+        started = self.start_time.strftime(SESSION_TIME_FORMAT)
+        return f"{self.subject}_{self.protocol}_{started}"
+
+    def get_session_dir(self, data_dir: Path) -> Path:
+        """Return the standard folder of this session.
+
+        Parameters
+        ----------
+        data_dir
+            Directory holding all session data.
+
+        Returns
+        -------
+            ``<data_dir>/<protocol>/<subject>/<session name>``. The folder is not
+            created (see :func:`create_session_folder`).
+
+        Raises
+        ------
+        ValueError
+            If the subject is not usable as a folder name.
+        """
+        return subject_dir(data_dir, self.protocol, self.subject) / self.session_name
+
 
 class MachineInfo(BaseModel):
     """Information about the machine, software and Bpod that ran the session."""
@@ -153,7 +160,8 @@ class MachineInfo(BaseModel):
 def create_session_folder(session_dir: Path, config: SessionConfig) -> Path:
     """Create a session folder and write its configuration.
 
-    The folder can be anywhere. See :func:`session_dir_for` for the standard location.
+    The folder can be anywhere. See :meth:`SessionConfig.get_session_dir` for the
+    standard location.
 
     Parameters
     ----------
