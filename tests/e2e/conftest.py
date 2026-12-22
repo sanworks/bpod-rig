@@ -32,8 +32,8 @@ from bpod_rig.session import (
     SESSION_FILE_NAME,
     MachineInfo,
     SessionConfig,
-    subject_dir,
 )
+from bpod_rig.subjects import subject_dir
 
 TEST_PROTOCOL_DIR = Path(__file__).parent / "protocols"
 

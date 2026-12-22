@@ -18,8 +18,6 @@ from bpod_rig.session import (
     create_session_folder,
     session_dir_for,
     session_name,
-    subject_dir,
-    validate_subject,
 )
 
 NOW = dt.datetime(2026, 12, 12, 14, 57, 34).astimezone()
@@ -66,27 +64,10 @@ class TestSessionPaths:
         # Gen2's name, but keeping the 'T' of datestr(now, 30)
         assert session_name("mouse7", "stage1", NOW) == "mouse7_stage1_20261212T145734"
 
-    def test_subject_dir(self, tmp_path: Path) -> None:
-        assert (
-            subject_dir(tmp_path, "stage1", "mouse7") == tmp_path / "stage1" / "mouse7"
-        )
-
     def test_session_dir_for(self, tmp_path: Path) -> None:
         assert session_dir_for(tmp_path, "stage1", "mouse7", NOW) == (
             tmp_path / "stage1" / "mouse7" / "mouse7_stage1_20261212T145734"
         )
-
-    @pytest.mark.parametrize(
-        "subject", ["", "..", ".hidden", "a/b", "a\\b", "../x", "-flag", "a b"]
-    )
-    def test_subject_dir_rejects_unsafe_subject(
-        self, tmp_path: Path, subject: str
-    ) -> None:
-        with pytest.raises(ValueError, match="Invalid subject"):
-            subject_dir(tmp_path, "stage1", subject)
-
-    def test_validate_subject_returns_value(self) -> None:
-        assert validate_subject("mouse_7") == "mouse_7"
 
 
 class TestSessionConfigNew:
