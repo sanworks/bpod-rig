@@ -55,7 +55,7 @@ def run(
             get_settings().paths.data_dir,
             config.protocol,
             config.subject,
-            config.started,
+            config.start_time,
         )
         create_session_folder(session_dir, config)
     except (SessionError, ValueError, OSError) as e:

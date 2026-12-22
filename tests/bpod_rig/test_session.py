@@ -46,7 +46,7 @@ def make_session(
         protocol_file, subject, port=port, serial_number=serial_number, now=NOW
     )
     session_dir = session_dir_for(
-        data_dir, config.protocol, config.subject, config.started
+        data_dir, config.protocol, config.subject, config.start_time
     )
     return create_session_folder(session_dir, config)
 
@@ -97,7 +97,7 @@ class TestSessionConfigNew:
         assert config.protocol == "stage1"
         assert config.protocol_path == protocol_file.absolute()
         assert config.subject == "s1"
-        assert config.started == NOW
+        assert config.start_time == NOW
         assert config.port == "COM3"
         assert config.serial_number == "12"
 
@@ -107,7 +107,7 @@ class TestSessionConfigNew:
         assert config.serial_number is None
 
     def test_started_defaults_to_now_with_timezone(self, protocol_file: Path) -> None:
-        assert SessionConfig.new(protocol_file, "s1").started.tzinfo is not None
+        assert SessionConfig.new(protocol_file, "s1").start_time.tzinfo is not None
 
 
 class TestCreateSession:
@@ -169,7 +169,7 @@ class TestBpodSession:
         assert config.protocol == "stage1"
         assert config.subject == "s1"
         assert config.port == "COM3"
-        assert config.started == NOW
+        assert config.start_time == NOW
 
     def test_creates_bpod_if_not_given(
         self,

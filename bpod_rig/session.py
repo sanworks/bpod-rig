@@ -115,7 +115,9 @@ class SessionConfig(BaseModel):
     protocol: Annotated[str, Field(description="Name of the protocol.")]
     protocol_path: Annotated[Path, Field(description="Path to the protocol file.")]
     subject: Annotated[str, Field(description="Subject identifier.")]
-    started: Annotated[dt.datetime, Field(description="When the session was created.")]
+    start_time: Annotated[
+        dt.datetime, Field(description="When the session was created.")
+    ]
     port: Annotated[
         str | None, Field(description="Serial port of the Bpod, if specified.")
     ] = None
@@ -152,7 +154,7 @@ class SessionConfig(BaseModel):
             protocol=protocol_path.stem,
             protocol_path=protocol_path.absolute(),
             subject=subject,
-            started=(now or dt.datetime.now()).astimezone(),
+            start_time=(now or dt.datetime.now()).astimezone(),
             port=port,
             serial_number=None if serial_number is None else str(serial_number),
         )
