@@ -1,7 +1,6 @@
 from pathlib import Path
 from typing import Annotated
 
-# import click
 import typer
 
 from bpod_rig import log
