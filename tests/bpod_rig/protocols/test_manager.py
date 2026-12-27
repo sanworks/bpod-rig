@@ -1,5 +1,6 @@
 """Test loading and finding protocol."""
 
+import re
 from collections.abc import Generator
 from pathlib import Path
 
@@ -196,6 +197,16 @@ class TestResolveProtocol:
 
         # The protocol directory doesn't exist, so searching it would raise.
         assert resolve_protocol(str(script), tmp_path / "missing") == script
+
+    def test_missing_path_raises(self, tmp_path: Path) -> None:
+        # Names the path, not the protocol directory, which isn't searched (and here
+        # doesn't exist).
+        missing = tmp_path / "gone.py"
+        with pytest.raises(
+            FileNotFoundError,
+            match=re.escape(f"Protocol file {missing} does not exist"),
+        ):
+            resolve_protocol(str(missing), tmp_path / "missing")
 
     def test_finds_by_name(self, protocol_folder: Path) -> None:
         path = resolve_protocol("Protocol_unique1", protocol_folder)

@@ -93,8 +93,8 @@ def resolve_protocol(protocol: str, protocol_dir: Path) -> Path:
         Path to a ``.py`` file, or the name of a protocol in the protocol directory
         (see :meth:`ProtocolManager.find_protocol_file`).
     protocol_dir
-        The protocol directory. Only searched when ``protocol`` is not a path to a
-        file.
+        The protocol directory. Only searched when ``protocol`` is a name,
+        i.e. does not end in ``.py``.
 
     Returns
     -------
@@ -103,11 +103,15 @@ def resolve_protocol(protocol: str, protocol_dir: Path) -> Path:
     Raises
     ------
     FileNotFoundError
-        If no matching protocol is found.
+        If ``protocol`` is a path to a ``.py`` file that does not exist, or no
+        protocol of that name is found.
     ValueError
         If the name matches multiple protocols.
     """
     path = Path(protocol)
-    if path.suffix == ".py" and path.is_file():
+    if path.suffix == ".py":
+        # Protocol names are folder names, so a .py argument can only be a path.
+        if not path.is_file():
+            raise FileNotFoundError(f"Protocol file {path} does not exist.")
         return path
     return ProtocolManager(protocol_dir).find_protocol_file(protocol)
