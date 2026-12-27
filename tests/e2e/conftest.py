@@ -87,23 +87,19 @@ class ProtocolRun:
     session_dir: Path | None
     """The session folder the run created, if any."""
 
-    def _config_file(self, name: str) -> Path:
+    def _require_session_dir(self) -> Path:
         assert self.session_dir is not None, f"no session folder:\n{self.output}"
-        return self.session_dir / defaults.CONFIG_DIR_NAME / name
+        return self.session_dir
 
     @property
     def session_config(self) -> SessionConfig:
         """The session.json that ``bpod run`` wrote."""
-        return SessionConfig.model_validate_json(
-            self._config_file(defaults.SESSION_FILE_NAME).read_text()
-        )
+        return SessionConfig.load(self._require_session_dir())
 
     @property
     def machine_info(self) -> MachineInfo:
         """The machine.json that the protocol wrote when it started its session."""
-        return MachineInfo.model_validate_json(
-            self._config_file(defaults.MACHINE_FILE_NAME).read_text()
-        )
+        return MachineInfo.load(self._require_session_dir())
 
 
 class TestRig:

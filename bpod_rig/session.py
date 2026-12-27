@@ -24,6 +24,18 @@ class SessionError(Exception):
     """A session folder could not be created or found."""
 
 
+def _read_config_file(session_dir: Path, file_name: str) -> str:
+    """Read a file from the ``config`` folder of a session folder."""
+    return json_handler.read_json(session_dir / defaults.CONFIG_DIR_NAME / file_name)
+
+
+def _write_config_file(session_dir: Path, file_name: str, content: str) -> Path:
+    """Write a file into the ``config`` folder of a session folder, creating it."""
+    config_dir = session_dir / defaults.CONFIG_DIR_NAME
+    config_dir.mkdir(exist_ok=True)
+    return json_handler.write_json(content, config_dir, Path(file_name).stem)
+
+
 class SessionConfig(BaseModel):
     """Configuration loaded into every protocol."""
 
@@ -72,6 +84,32 @@ class SessionConfig(BaseModel):
             start_time=(now or dt.datetime.now()).astimezone(),
             port=port,
             serial_number=None if serial_number is None else str(serial_number),
+        )
+
+    @classmethod
+    def load(cls, session_dir: Path) -> "SessionConfig":
+        """Read the configuration from ``config/session.json`` in a session folder.
+
+        Raises
+        ------
+        FileNotFoundError
+            If the session folder has no ``config/session.json``.
+        pydantic.ValidationError
+            If the file is not a valid session configuration.
+        """
+        return cls.model_validate_json(
+            _read_config_file(session_dir, defaults.SESSION_FILE_NAME)
+        )
+
+    def save(self, session_dir: Path) -> Path:
+        """Write the configuration to ``config/session.json`` in a session folder.
+
+        Returns
+        -------
+            The path of the written file.
+        """
+        return _write_config_file(
+            session_dir, defaults.SESSION_FILE_NAME, self.model_dump_json(indent=2)
         )
 
     @property
@@ -143,6 +181,32 @@ class MachineInfo(BaseModel):
             serial_number=str(bpod.serial_number),
         )
 
+    @classmethod
+    def load(cls, session_dir: Path) -> "MachineInfo":
+        """Read the information from ``config/machine.json`` in a session folder.
+
+        Raises
+        ------
+        FileNotFoundError
+            If the session folder has no ``config/machine.json``.
+        pydantic.ValidationError
+            If the file is not valid machine information.
+        """
+        return cls.model_validate_json(
+            _read_config_file(session_dir, defaults.MACHINE_FILE_NAME)
+        )
+
+    def save(self, session_dir: Path) -> Path:
+        """Write the information to ``config/machine.json`` in a session folder.
+
+        Returns
+        -------
+            The path of the written file.
+        """
+        return _write_config_file(
+            session_dir, defaults.MACHINE_FILE_NAME, self.model_dump_json(indent=2)
+        )
+
 
 def create_session_folder(session_dir: Path, config: SessionConfig) -> Path:
     """Create a session folder and write its configuration.
@@ -174,11 +238,7 @@ def create_session_folder(session_dir: Path, config: SessionConfig) -> Path:
     config_dir.mkdir(parents=True)
     protocol_copy_path = config_dir / config.protocol_path.name
     protocol_copy_path.write_bytes(config.protocol_path.read_bytes())
-    json_handler.write_json(
-        config.model_dump_json(indent=2),
-        config_dir,
-        Path(defaults.SESSION_FILE_NAME).stem,
-    )
+    config.save(session_dir)
     return session_dir
 
 
@@ -248,19 +308,12 @@ class BpodSession:
         logger.debug(
             "Session folder from %s: %s", defaults.ENV_SESSION_DIR, session_dir
         )
-        config_dir = session_dir / defaults.CONFIG_DIR_NAME
-        config = SessionConfig.model_validate_json(
-            json_handler.read_json(config_dir / defaults.SESSION_FILE_NAME)
-        )
+        config = SessionConfig.load(session_dir)
         if bpod is None:
             # after the config is read, so a bad session folder fails before connecting
             logger.debug("No Bpod given: connecting to Bpod() with default arguments.")
             bpod = Bpod()
-        json_handler.write_json(
-            MachineInfo.collect(bpod).model_dump_json(indent=2),
-            config_dir,
-            Path(defaults.MACHINE_FILE_NAME).stem,
-        )
+        MachineInfo.collect(bpod).save(session_dir)
         self.session_dir = session_dir
         self.config = config
         self.bpod = bpod
@@ -279,9 +332,7 @@ class BpodSession:
 
         Loaded from ``config/machine.json``.
         """
-        return MachineInfo.model_validate_json(
-            json_handler.read_json(self.config_dir / defaults.MACHINE_FILE_NAME)
-        )
+        return MachineInfo.load(self.session_dir)
 
     def save_data(self, trial: int, data: None) -> None:
         raise NotImplementedError("Saving of trial data not yet implemented.")

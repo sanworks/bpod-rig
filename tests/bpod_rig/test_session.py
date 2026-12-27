@@ -96,6 +96,27 @@ class TestSessionConfigNew:
         assert SessionConfig.new(protocol_file, "s1").start_time.tzinfo is not None
 
 
+class TestConfigFiles:
+    def test_session_config_roundtrip(self, tmp_path: Path, protocol_file: Path):
+        config = SessionConfig.new(protocol_file, "s1", port="COM3", now=NOW)
+        path = config.save(tmp_path)
+        assert path == tmp_path / "config" / "session.json"
+        assert SessionConfig.load(tmp_path) == config
+
+    def test_machine_info_roundtrip(self, tmp_path: Path, bpod: Mock) -> None:
+        info = MachineInfo.collect(bpod)
+        path = info.save(tmp_path)
+        assert path == tmp_path / "config" / "machine.json"
+        assert MachineInfo.load(tmp_path) == info
+
+    @pytest.mark.parametrize("model", [SessionConfig, MachineInfo])
+    def test_load_missing_raises(
+        self, tmp_path: Path, model: type[SessionConfig | MachineInfo]
+    ) -> None:
+        with pytest.raises(FileNotFoundError):
+            model.load(tmp_path)
+
+
 class TestCreateSession:
     def test_standard_layout(self, tmp_path: Path, protocol_file: Path) -> None:
         data = tmp_path / "data"
