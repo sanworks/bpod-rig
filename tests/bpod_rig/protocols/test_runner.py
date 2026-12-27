@@ -10,17 +10,13 @@ from typer.testing import CliRunner
 
 import bpod_rig.__main__ as cli
 import bpod_rig.cli.run as run_cli
+from bpod_rig import defaults
 from bpod_rig.protocols.runner import (
     build_bpod_env,
     build_command,
     start_protocol,
 )
-from bpod_rig.session import (
-    ENV_PORT,
-    ENV_SERIAL_NUMBER,
-    ENV_SESSION_DIR,
-    BpodSession,
-)
+from bpod_rig.session import BpodSession
 
 
 @pytest.fixture
@@ -33,7 +29,7 @@ def protocol_dir(tmp_path: Path) -> Path:
 
 
 class TestEnvVarNames:
-    @pytest.mark.parametrize("name", [ENV_PORT, ENV_SERIAL_NUMBER])
+    @pytest.mark.parametrize("name", [defaults.ENV_PORT, defaults.ENV_SERIAL_NUMBER])
     def test_bpod_core_reads_name(self, name: str) -> None:
         # Look inside Bpod.__init__'s code for the names.
         # Failure means that bpod-core definitely changed.
@@ -44,11 +40,11 @@ class TestEnvVarNames:
 class TestBuildBpodEnv:
     def test_sets_port_and_serial_number(self) -> None:
         env = build_bpod_env("COM3", 1234, base_env={})
-        assert env == {ENV_PORT: "COM3", ENV_SERIAL_NUMBER: "1234"}
+        assert env == {defaults.ENV_PORT: "COM3", defaults.ENV_SERIAL_NUMBER: "1234"}
 
     def test_serial_number_is_string(self) -> None:
         env = build_bpod_env(serial_number=42, base_env={})
-        assert env[ENV_SERIAL_NUMBER] == "42"
+        assert env[defaults.ENV_SERIAL_NUMBER] == "42"
 
     def test_omits_unset(self) -> None:
         assert build_bpod_env(base_env={"A": "1"}) == {"A": "1"}
@@ -64,15 +60,15 @@ class TestBuildBpodEnv:
         monkeypatch.setenv("SOME_VAR", "x")
         env = build_bpod_env("COM3")
         assert env["SOME_VAR"] == "x"
-        assert env[ENV_PORT] == "COM3"
+        assert env[defaults.ENV_PORT] == "COM3"
 
     def test_sets_session_dir(self, tmp_path: Path) -> None:
         env = build_bpod_env(base_env={}, session_dir=tmp_path)
-        assert env == {ENV_SESSION_DIR: str(tmp_path)}
+        assert env == {defaults.ENV_SESSION_DIR: str(tmp_path)}
 
     def test_overrides_inherited_values(self) -> None:
-        env = build_bpod_env("COM4", base_env={ENV_PORT: "COM3"})
-        assert env[ENV_PORT] == "COM4"
+        env = build_bpod_env("COM4", base_env={defaults.ENV_PORT: "COM3"})
+        assert env[defaults.ENV_PORT] == "COM4"
 
 
 class TestBuildCommand:
@@ -90,7 +86,7 @@ class TestRunProtocol:
         out = tmp_path / "out.txt"
         script.write_text(
             "import os, sys\n"
-            f"keys = ({ENV_PORT!r}, {ENV_SERIAL_NUMBER!r})\n"
+            f"keys = ({defaults.ENV_PORT!r}, {defaults.ENV_SERIAL_NUMBER!r})\n"
             "vals = [os.environ.get(k, '') for k in keys]\n"
             "vals.append(' '.join(sys.argv[1:]))\n"
             f"open({str(out)!r}, 'w').write('|'.join(vals))\n"
@@ -114,7 +110,7 @@ class TestRunProtocol:
         monkeypatch.setattr(subprocess, "run", fake_run)
         start_protocol(Path("p.py"), port="COM1")
         assert calls["cmd"] == [sys.executable, "p.py"]
-        assert calls["env"][ENV_PORT] == "COM1"
+        assert calls["env"][defaults.ENV_PORT] == "COM1"
 
 
 class TestRunCommand:
@@ -146,7 +142,7 @@ class TestRunCommand:
         assert seen["serial_number"] == 12
 
         # the protocol is handed a session folder holding its config
-        monkeypatch.setenv(ENV_SESSION_DIR, str(seen["session_dir"]))
+        monkeypatch.setenv(defaults.ENV_SESSION_DIR, str(seen["session_dir"]))
         session = BpodSession(Mock(spec=Bpod, port="COM3", serial_number="12"))
         assert session.config.protocol == "myprotocol"
         assert session.config.subject == "subj"

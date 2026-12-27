@@ -27,9 +27,6 @@ from bpod_rig.config import get_settings, startup
 from bpod_rig.config.system_settings import SystemSettings
 from bpod_rig.log import BpodLogger
 from bpod_rig.session import (
-    CONFIG_DIR_NAME,
-    MACHINE_FILE_NAME,
-    SESSION_FILE_NAME,
     MachineInfo,
     SessionConfig,
 )
@@ -92,20 +89,20 @@ class ProtocolRun:
 
     def _config_file(self, name: str) -> Path:
         assert self.session_dir is not None, f"no session folder:\n{self.output}"
-        return self.session_dir / CONFIG_DIR_NAME / name
+        return self.session_dir / defaults.CONFIG_DIR_NAME / name
 
     @property
     def session_config(self) -> SessionConfig:
         """The session.json that ``bpod run`` wrote."""
         return SessionConfig.model_validate_json(
-            self._config_file(SESSION_FILE_NAME).read_text()
+            self._config_file(defaults.SESSION_FILE_NAME).read_text()
         )
 
     @property
     def machine_info(self) -> MachineInfo:
         """The machine.json that the protocol wrote when it started its session."""
         return MachineInfo.model_validate_json(
-            self._config_file(MACHINE_FILE_NAME).read_text()
+            self._config_file(defaults.MACHINE_FILE_NAME).read_text()
         )
 
 

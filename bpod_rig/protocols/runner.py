@@ -7,7 +7,7 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-from bpod_rig.session import ENV_PORT, ENV_SERIAL_NUMBER, ENV_SESSION_DIR
+from bpod_rig import defaults
 
 
 def build_bpod_env(
@@ -38,11 +38,11 @@ def build_bpod_env(
     """
     env = dict(os.environ if base_env is None else base_env)
     if port is not None:
-        env[ENV_PORT] = port
+        env[defaults.ENV_PORT] = port
     if serial_number is not None:
-        env[ENV_SERIAL_NUMBER] = str(serial_number)
+        env[defaults.ENV_SERIAL_NUMBER] = str(serial_number)
     if session_dir is not None:
-        env[ENV_SESSION_DIR] = str(session_dir)
+        env[defaults.ENV_SESSION_DIR] = str(session_dir)
     return env
 
 

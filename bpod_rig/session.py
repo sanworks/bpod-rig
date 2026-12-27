@@ -12,25 +12,12 @@ from typing import Annotated, Final
 from bpod_core.bpod import Bpod
 from pydantic import BaseModel, Field
 
-from bpod_rig import __version__
-from bpod_rig.defaults import SESSION_TIME_FORMAT
+from bpod_rig import __version__, defaults
 from bpod_rig.IO import json_handler
 from bpod_rig.log import get_logger
 from bpod_rig.subjects import subject_dir
 
 logger = get_logger(__name__)
-
-# Environment variable holding the path of the session folder of a protocol process.
-ENV_SESSION_DIR = "BPOD_RIG_SESSION_DIR"
-
-# Environment variables used by bpod-core for Bpod().
-# We test that these exist within Bpod.__init__ to maintain compatibility.
-ENV_PORT = "BPOD_OVERRIDE_PORT"
-ENV_SERIAL_NUMBER = "BPOD_OVERRIDE_SERIAL_NUMBER"
-
-CONFIG_DIR_NAME = "config"
-SESSION_FILE_NAME = "session.json"
-MACHINE_FILE_NAME = "machine.json"
 
 
 class SessionError(Exception):
@@ -99,7 +86,7 @@ class SessionConfig(BaseModel):
             ``<subject>_<protocol>_<YYYYMMDDTHHMMSS>``, e.g.
             ``mouse7_stage1_20261212T154631``.
         """
-        started = self.start_time.strftime(SESSION_TIME_FORMAT)
+        started = self.start_time.strftime(defaults.SESSION_TIME_FORMAT)
         return f"{self.subject}_{self.protocol}_{started}"
 
     def get_session_dir(self, data_dir: Path) -> Path:
@@ -183,11 +170,15 @@ def create_session_folder(session_dir: Path, config: SessionConfig) -> Path:
         raise SessionError(f"Session folder {session_dir} already exists.")
 
     # Write config files
-    config_dir = session_dir / CONFIG_DIR_NAME
+    config_dir = session_dir / defaults.CONFIG_DIR_NAME
     config_dir.mkdir(parents=True)
     protocol_copy_path = config_dir / config.protocol_path.name
     protocol_copy_path.write_bytes(config.protocol_path.read_bytes())
-    json_handler.write_json(config.model_dump_json(indent=2), config_dir, "session")
+    json_handler.write_json(
+        config.model_dump_json(indent=2),
+        config_dir,
+        Path(defaults.SESSION_FILE_NAME).stem,
+    )
     return session_dir
 
 
@@ -242,10 +233,11 @@ class BpodSession:
     """The connected Bpod the protocol is running on."""
 
     def __init__(self, bpod: Bpod | None = None) -> None:
-        env_value = os.environ.get(ENV_SESSION_DIR)  # set prior to protocol launch
+        # set prior to protocol launch
+        env_value = os.environ.get(defaults.ENV_SESSION_DIR)
         if not env_value:
             raise SessionError(
-                f"No session folder: {ENV_SESSION_DIR} is not set. "
+                f"No session folder: {defaults.ENV_SESSION_DIR} is not set. "
                 "Start the protocol with `bpod run`."
             )
         session_dir = Path(env_value)
@@ -253,17 +245,21 @@ class BpodSession:
             raise SessionError(
                 f"Session folder {session_dir} does not exist or is not a directory."
             )
-        logger.debug("Session folder from %s: %s", ENV_SESSION_DIR, session_dir)
-        config_dir = session_dir / CONFIG_DIR_NAME
+        logger.debug(
+            "Session folder from %s: %s", defaults.ENV_SESSION_DIR, session_dir
+        )
+        config_dir = session_dir / defaults.CONFIG_DIR_NAME
         config = SessionConfig.model_validate_json(
-            json_handler.read_json(config_dir / SESSION_FILE_NAME)
+            json_handler.read_json(config_dir / defaults.SESSION_FILE_NAME)
         )
         if bpod is None:
             # after the config is read, so a bad session folder fails before connecting
             logger.debug("No Bpod given: connecting to Bpod() with default arguments.")
             bpod = Bpod()
         json_handler.write_json(
-            MachineInfo.collect(bpod).model_dump_json(indent=2), config_dir, "machine"
+            MachineInfo.collect(bpod).model_dump_json(indent=2),
+            config_dir,
+            Path(defaults.MACHINE_FILE_NAME).stem,
         )
         self.session_dir = session_dir
         self.config = config
@@ -275,7 +271,7 @@ class BpodSession:
 
         Holds ``session.json`` and ``machine.json``.
         """
-        return self.session_dir / CONFIG_DIR_NAME
+        return self.session_dir / defaults.CONFIG_DIR_NAME
 
     @property
     def machine_info(self) -> MachineInfo:
@@ -284,7 +280,7 @@ class BpodSession:
         Loaded from ``config/machine.json``.
         """
         return MachineInfo.model_validate_json(
-            json_handler.read_json(self.config_dir / MACHINE_FILE_NAME)
+            json_handler.read_json(self.config_dir / defaults.MACHINE_FILE_NAME)
         )
 
     def save_data(self, trial: int, data: None) -> None:
