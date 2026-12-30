@@ -1,4 +1,4 @@
-import datetime
+import datetime as dt
 
 import pytest
 
@@ -50,7 +50,7 @@ class TestCheckValveManagerUserUpdate:
         self.manager = ValveDataManager()
 
     def test_earlier(self) -> None:
-        self.manager.metadata.modification_datetime = datetime.datetime(1999, 1, 1)
+        self.manager.metadata.modification_datetime = dt.datetime(1999, 1, 1)
         assert not utils.check_valvemanager_user_updated(self.manager)
 
     def test_later(self) -> None:
@@ -59,7 +59,7 @@ class TestCheckValveManagerUserUpdate:
         assert utils.check_valvemanager_user_updated(self.manager)
 
     def test_equal(self) -> None:
-        self.manager.metadata.modification_datetime = datetime.datetime(2000, 1, 1)
+        self.manager.metadata.modification_datetime = dt.datetime(2000, 1, 1)
         assert not utils.check_valvemanager_user_updated(self.manager)
 
     def test_dummy(self) -> None:
