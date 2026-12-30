@@ -1,6 +1,6 @@
 """Liquid calibration data management and calibration routines."""
 
-import datetime
+import datetime as dt
 
 import numpy as np
 
@@ -45,7 +45,7 @@ def check_valvemanager_user_updated(valvemanager: ValveDataManager) -> bool:
     bool
         True if any valve has measurements, False otherwise.
     """
-    return valvemanager.metadata.modification_datetime > datetime.datetime(2000, 1, 1)
+    return valvemanager.metadata.modification_datetime > dt.datetime(2000, 1, 1)
 
 
 def suggest_duration(
