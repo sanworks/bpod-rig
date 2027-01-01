@@ -8,8 +8,7 @@ from typing import Any
 from bpod_core.ipc import LocalServiceAdvertisement, ServiceClient
 from typing_extensions import Self
 
-# Not "bpod": that is bpod-core's Bpod service.
-SERVICE_TYPE = "bpod-rig-session"
+from bpod_rig import defaults
 
 
 @dataclass(frozen=True)
@@ -36,7 +35,7 @@ def find_sessions() -> list[SessionInfo]:
                 filter(None, (info.properties.get("plugins") or "").split(","))
             ),
         )
-        for info in LocalServiceAdvertisement.discover(SERVICE_TYPE)
+        for info in LocalServiceAdvertisement.discover(defaults.SESSION_SERVICE_TYPE)
     ]
 
 
@@ -68,7 +67,7 @@ class SessionClient:
         timeout: float = 10.0,
     ) -> None:
         self._client = ServiceClient(
-            service_type=SERVICE_TYPE,
+            service_type=defaults.SESSION_SERVICE_TYPE,
             txt_properties={
                 "serial_number": serial_number,
                 "session_dir": None if session_dir is None else str(session_dir),

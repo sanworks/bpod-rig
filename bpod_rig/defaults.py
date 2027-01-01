@@ -38,6 +38,10 @@ ENV_SESSION_DIR = "BPOD_RIG_SESSION_DIR"
 ENV_PORT = "BPOD_OVERRIDE_PORT"
 ENV_SERIAL_NUMBER = "BPOD_OVERRIDE_SERIAL_NUMBER"
 
+# Service type that running sessions are advertised under, for other processes to find.
+# Not "bpod": that is bpod-core's Bpod service.
+SESSION_SERVICE_TYPE = "bpod-rig-session"
+
 # Examples
 IGNORED_NAMES = {"__pycache__", ".gitkeep"}
 

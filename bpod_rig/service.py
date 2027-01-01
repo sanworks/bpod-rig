@@ -11,7 +11,7 @@ from typing import Any
 
 from bpod_core.ipc import ServiceHost
 
-from bpod_rig.client import SERVICE_TYPE
+from bpod_rig import defaults
 from bpod_rig.plugins import Plugin
 
 
@@ -45,7 +45,7 @@ class SessionService:
         # pyright rejects ServiceHost's own default for request_type
         self._host: ServiceHost[dict[str, Any], Any] = ServiceHost(  # pyright: ignore[reportArgumentType]
             service_name=name,
-            service_type=SERVICE_TYPE,
+            service_type=defaults.SESSION_SERVICE_TYPE,
             request_handler=self._handle,
             properties={
                 **properties,
