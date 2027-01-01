@@ -15,8 +15,8 @@ import pytest
 from bpod_core.bpod import Bpod
 from bpod_core.fsm import StateMachine
 
-from bpod_rig import examples
-from bpod_rig.session import ENV_SESSION_DIR, SessionConfig, create_session_folder
+from bpod_rig import defaults, examples
+from bpod_rig.session import SessionConfig, create_session_folder
 
 PROTOCOLS = sorted(
     path
@@ -49,7 +49,7 @@ def run_example(
     session_dir = create_session_folder(
         tmp_path / "session", SessionConfig.new(path, "s1")
     )
-    monkeypatch.setenv(ENV_SESSION_DIR, str(session_dir))
+    monkeypatch.setenv(defaults.ENV_SESSION_DIR, str(session_dir))
 
     # patched before loading, so that ``from bpod_core.bpod import Bpod`` finds the mock
     monkeypatch.setattr("bpod_core.bpod.Bpod", Mock(return_value=bpod))

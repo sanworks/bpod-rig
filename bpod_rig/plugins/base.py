@@ -9,7 +9,7 @@ from bpod_core.bpod import Bpod
 class Plugin(ABC):
     """The base of a plugin.
 
-    A plugin is declared by passing an instance to ``start_bpod_session``. Other
+    A plugin is declared by passing an instance to ``BpodSession``. Other
     processes talk to it through the session's service, which hands their requests
     to :meth:`handle`.
     """

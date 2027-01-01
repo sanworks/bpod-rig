@@ -1,6 +1,6 @@
 """Tests for the session service, its client and the Control plugin."""
 
-import datetime
+import datetime as dt
 import threading
 from collections.abc import Iterator
 from pathlib import Path
@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from typer.testing import CliRunner
 
 import bpod_rig.__main__ as cli
+from bpod_rig import defaults
 from bpod_rig.client import SessionClient, find_sessions
 from bpod_rig.plugins import (
     Control,
@@ -22,15 +23,9 @@ from bpod_rig.plugins import (
     ParametersClient,
     Plugin,
 )
-from bpod_rig.session import (
-    BpodSession,
-    SessionConfig,
-    create_session_folder,
-    session_dir_for,
-    start_bpod_session,
-)
+from bpod_rig.session import BpodSession, SessionConfig, create_session_folder
 
-NOW = datetime.datetime(2026, 12, 12, 14, 57, 34).astimezone()
+NOW = dt.datetime(2026, 12, 12, 14, 57, 34).astimezone()
 
 
 class Settings(BaseModel):
@@ -59,7 +54,9 @@ def sessions() -> Iterator[list[BpodSession]]:
 
 
 @pytest.fixture
-def start_session(sessions: list[BpodSession], tmp_path: Path):
+def start_session(
+    sessions: list[BpodSession], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
     protocol_file = tmp_path / "stage1.py"
     protocol_file.write_text("")
 
@@ -68,12 +65,11 @@ def start_session(sessions: list[BpodSession], tmp_path: Path):
     ) -> BpodSession:
         config = SessionConfig.new(protocol_file, subject, now=NOW)
         session_dir = create_session_folder(
-            session_dir_for(tmp_path / "data", config.protocol, subject, NOW), config
+            config.get_session_dir(tmp_path / "data"), config
         )
+        monkeypatch.setenv(defaults.ENV_SESSION_DIR, str(session_dir))
         bpod = Mock(spec=Bpod, port="/dev/ttyACM0", serial_number=serial_number)
-        session = start_bpod_session(
-            bpod, plugins=plugins, _overrides={"session_dir": session_dir}
-        )
+        session = BpodSession(bpod, plugins=plugins)
         sessions.append(session)
         return session
 

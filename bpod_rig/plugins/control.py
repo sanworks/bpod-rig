@@ -25,7 +25,7 @@ class Control(Plugin):
     --------
     ::
 
-        session = start_bpod_session(bpod)
+        session = BpodSession(bpod)
         for trial in range(100):
             if session.control.checkpoint():  # waits while paused
                 break  # told to stop

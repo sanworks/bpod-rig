@@ -38,7 +38,7 @@ class Parameters(Plugin, Generic[Settings]):
     ::
 
         parameters = Parameters({"reward_ms": 30.0, "punish_sound": True})
-        session = start_bpod_session(bpod, plugins=[parameters])
+        session = BpodSession(bpod, plugins=[parameters])
         for trial in range(100):
             settings = parameters.sync()  # includes edits made since last trial
             ...
