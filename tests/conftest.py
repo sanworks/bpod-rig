@@ -6,15 +6,21 @@ To run hardware tests:
 
 To run hardware tests with specific rig:
 >>> uv run pytest --runhardware --port COM3
+
+Every test under ``tests/e2e`` is a hardware test: it is marked ``hardware`` and
+``e2e`` automatically.
 """
 
 import logging
 from collections.abc import Generator
+from pathlib import Path
 
 import pytest
 from bpod_core.bpod import Bpod
 
 logger = logging.getLogger(__name__)
+
+E2E_DIR = Path(__file__).parent / "e2e"
 
 
 def pytest_addoption(parser: pytest.Parser):
@@ -41,10 +47,18 @@ def pytest_configure(config: pytest.Config):
         "markers",
         "finds_bpods(n): mock Bpod discovery to find n Bpods (0 if unmarked)",
     )
+    config.addinivalue_line(
+        "markers", "e2e: end-to-end test through the CLI on a real Bpod (hardware)"
+    )
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]):
     """Pytest hook to modify collected test items."""
+    for item in items:
+        if E2E_DIR in item.path.parents:
+            item.add_marker(pytest.mark.e2e)
+            item.add_marker(pytest.mark.hardware)
+
     if config.getoption("--runhardware"):
         # --runhardware given in cli: do not skip hardware tests
         return
@@ -56,7 +70,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
             item.add_marker(skip_hardware)
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def bpod_device(request: pytest.FixtureRequest) -> Generator[Bpod, None, None]:
     """Fixture for providing a Bpod rig instance for tests."""
     if not request.config.getoption("--runhardware"):

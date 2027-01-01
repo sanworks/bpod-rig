@@ -23,6 +23,21 @@ DEFAULT_BPOD_PATH = platformdirs.user_documents_path() / DEFAULT_DIR_NAME
 TIME_FORMAT = "%Y-%m-%d-%H-%M-%S"
 LOGFILE_PREFIX = "bpod"
 
+# Sessions
+SESSION_TIME_FORMAT = "%Y%m%dT%H%M%S"
+# Inside a session folder: config/session.json and config/machine.json
+CONFIG_DIR_NAME = "config"
+SESSION_FILE_NAME = "session.json"
+MACHINE_FILE_NAME = "machine.json"
+
+# Environment variable holding the path of the session folder of a protocol process.
+ENV_SESSION_DIR = "BPOD_RIG_SESSION_DIR"
+
+# Environment variables used by bpod-core for Bpod().
+# We test that these exist within Bpod.__init__ to maintain compatibility.
+ENV_PORT = "BPOD_OVERRIDE_PORT"
+ENV_SERIAL_NUMBER = "BPOD_OVERRIDE_SERIAL_NUMBER"
+
 # Examples
 IGNORED_NAMES = {"__pycache__", ".gitkeep"}
 
