@@ -1,11 +1,12 @@
 """Test loading and finding protocol."""
 
+import re
 from collections.abc import Generator
 from pathlib import Path
 
 import pytest
 
-from bpod_rig.protocols.manager import ProtocolManager
+from bpod_rig.protocols.manager import ProtocolManager, resolve_protocol
 
 
 def create_test_protocols_folder(root_path: Path) -> Path:
@@ -187,3 +188,29 @@ class TestProtocolManager:
     def test_load_protocols(self, protocol_folder: Path) -> None:
         manager = ProtocolManager(protocol_folder)
         assert len(manager.protocols) == 7
+
+
+class TestResolveProtocol:
+    def test_existing_path_skips_search(self, tmp_path: Path) -> None:
+        script = tmp_path / "x.py"
+        script.write_text("")
+
+        # The protocol directory doesn't exist, so searching it would raise.
+        assert resolve_protocol(str(script), tmp_path / "missing") == script
+
+    def test_missing_path_raises(self, tmp_path: Path) -> None:
+        # Names the path, not the protocol directory, which isn't searched (and here
+        # doesn't exist).
+        missing = tmp_path / "gone.py"
+        with pytest.raises(
+            FileNotFoundError,
+            match=re.escape(f"Protocol file {missing} does not exist"),
+        ):
+            resolve_protocol(str(missing), tmp_path / "missing")
+
+    def test_finds_by_name(self, protocol_folder: Path) -> None:
+        path = resolve_protocol("Protocol_unique1", protocol_folder)
+        assert (
+            path
+            == (protocol_folder / "Protocol_unique1" / "Protocol_unique1.py").absolute()
+        )
