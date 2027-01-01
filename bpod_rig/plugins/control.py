@@ -14,10 +14,10 @@ class Control(Plugin):
 
     The protocol decides when it can be interrupted: call :meth:`checkpoint` at the
     start of each trial. A pause or stop takes effect there.
-    The Bpod runs one trial ahead, so the running trial and
-    the one queued behind it still finish.
-    call ``bpod.wait()`` before the checkpoint to leave only the running one.
-    A forced stop also aborts the running trial.
+
+    The Bpod runs one trial ahead, so the running trial and the one queued behind it
+    still finish. Call ``bpod.wait()`` before the checkpoint to leave only the
+    running one. A forced stop also aborts the running trial.
 
     Every session has one built in, as ``session.control``.
 

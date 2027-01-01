@@ -253,6 +253,9 @@ class BpodSession:
     not given, and records details of the machine and Bpod in
     ``config/machine.json``.
 
+    It also starts the session's service, which lets other processes, such as
+    ``bpod session pause`` or a GUI panel, find the session and talk to its plugins.
+
     The session folder is found through ``BPOD_RIG_SESSION_DIR``, which ``bpod run``
     sets, so a protocol can only create a session when launched with ``bpod run``.
 
@@ -263,13 +266,17 @@ class BpodSession:
         default arguments. Either way, the port and serial number given to
         ``bpod run`` take priority over those the protocol passes to ``Bpod()``.
     plugins
-        Extra plugins to enable for this session.
+        Extra plugins to enable for this session, such as
+        :class:`~bpod_rig.plugins.Parameters`. ``Control`` is always included and
+        must not be given again.
 
     Raises
     ------
     SessionError
         If ``BPOD_RIG_SESSION_DIR`` is not set, i.e. the protocol was not started
         with ``bpod run``.
+    ValueError
+        If two plugins have the same name.
     FileNotFoundError
         If the session folder has no ``config/session.json``.
     pydantic.ValidationError
@@ -300,10 +307,12 @@ class BpodSession:
     control: Final[Control]
     """Lets other processes pause and stop the protocol.
 
-    Call ``control.checkpoint()`` at the start of each trial.
+    Call ``control.checkpoint()`` at the start of each trial::
 
-    >>> if control.checkpoint():
-    ...     break  # told to stop
+        for trial in range(100):
+            if session.control.checkpoint():  # waits while paused
+                break  # told to stop
+            ...
     """
 
     service: Final[SessionService]
@@ -373,12 +382,3 @@ class BpodSession:
 
     def save_data(self, trial: int, data: None) -> None:
         raise NotImplementedError("Saving of trial data not yet implemented.")
-
-    def check_session_state(self) -> bool:
-        """Check if the session is paused/stopped."""
-        raise NotImplementedError("Session state checking not yet implemented.")
-
-    def _register_plugin(self) -> None:
-        # This is a private method because I expect the plugin to be:
-        # myplugin = MyPlugin(session)
-        raise NotImplementedError("Plugin registration not yet implemented.")
