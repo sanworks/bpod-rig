@@ -46,10 +46,7 @@ def _send(
 
 @app.command()
 def pause(serial_number: SerialNumber = None) -> None:
-    """Pause a running protocol at the start of its next trial.
-
-    It only works on protocols that declared the Control plugin.
-    """
+    """Pause a running protocol at the start of its next trial."""
     _send(ControlClient.pause, serial_number, "Asked the protocol to pause.")
 
 
